@@ -8,24 +8,21 @@ import {
   Building2, 
   Megaphone, 
   Pin, 
-  Calendar, 
   Phone, 
   Mail, 
   MapPin, 
   Clock, 
-  ShieldCheck, 
   Plus, 
   Trash2, 
   X, 
   UserCircle2, 
-  BookOpen, 
   ArrowRight,
-  Flame,
   AlertTriangle,
-  HeartHandshake
+  BookOpen
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
 import { Announcement } from '../types/dormitory';
+import campusExteriorImg from '../assets/images/dormitory_campus_exterior_1792652497463.jpg';
 
 export const HomePortal: React.FC = () => {
   const { 
@@ -39,6 +36,7 @@ export const HomePortal: React.FC = () => {
   } = useDormitory();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newCategory, setNewCategory] = useState<Announcement['category']>('Важное');
@@ -70,10 +68,9 @@ export const HomePortal: React.FC = () => {
       {/* Hero Welcome Banner */}
       <div className="relative rounded-2xl overflow-hidden shadow-sm border border-slate-200 bg-slate-900 text-white">
         <img 
-          src="/src/assets/images/dormitory_campus_exterior_1792652497463.jpg" 
+          src={campusExteriorImg} 
           alt="Студенческий кампус"
           className="w-full h-52 sm:h-64 object-cover opacity-55"
-          referrerPolicy="no-referrer"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent flex flex-col justify-end p-6 sm:p-8">
           <div className="max-w-3xl">
@@ -215,17 +212,33 @@ export const HomePortal: React.FC = () => {
                         </div>
 
                         {canManageAnnouncements && (
-                          <button
-                            onClick={() => {
-                              if (confirm('Удалить это объявление?')) {
-                                deleteAnnouncement(ann.id);
-                              }
-                            }}
-                            title="Удалить объявление"
-                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          confirmDeleteId === ann.id ? (
+                            <div className="flex items-center gap-1 text-[11px] shrink-0">
+                              <button
+                                onClick={() => {
+                                  deleteAnnouncement(ann.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold hover:bg-red-700"
+                              >
+                                Удалить
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 hover:bg-slate-300"
+                              >
+                                Отмена
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(ann.id)}
+                              title="Удалить объявление"
+                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )
                         )}
                       </div>
 
@@ -261,13 +274,21 @@ export const HomePortal: React.FC = () => {
 
             {/* Commandant Profile */}
             <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-blue-100 border border-slate-200 shrink-0">
-                <img 
-                  src={commandantUser?.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80'} 
-                  alt="Комендант"
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-blue-700 text-white border border-blue-200 shrink-0 flex items-center justify-center font-bold text-sm">
+                {commandantUser?.avatar ? (
+                  <img 
+                    src={commandantUser.avatar} 
+                    alt="Комендант"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  (commandantUser?.fullName || 'АС')
+                    .split(' ')
+                    .slice(0, 2)
+                    .map(part => part[0])
+                    .join('')
+                )}
               </div>
               <div>
                 <div className="font-bold text-xs text-slate-900">

@@ -3,23 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  ScrollText, 
   Search, 
-  Filter, 
   Clock, 
-  User, 
-  ShieldCheck, 
-  Download,
-  AlertCircle
+  Download
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { Pagination } from './Pagination';
 
 export const AuditLogs: React.FC = () => {
   const { logs } = useDormitory();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, categoryFilter]);
 
   const filteredLogs = logs.filter(log => {
     const matchesSearch = 
@@ -30,6 +32,10 @@ export const AuditLogs: React.FC = () => {
 
     return matchesSearch && matchesCategory;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedLogs = filteredLogs.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleExportLogs = () => {
     const lines = filteredLogs.map(l => `[${l.timestamp}] (${l.role} - ${l.username}): ${l.action}`);
@@ -43,14 +49,14 @@ export const AuditLogs: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Журнал системного аудита (Log)</h2>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Журнал системного аудита</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Хронологическая фиксация действий пользователей: заселение, выселение, смена статуса заявок, проведение оплат
+            Хронологическая фиксация действий пользователей: заселение, выселение, заявки и оплаты
           </p>
         </div>
 
@@ -64,7 +70,7 @@ export const AuditLogs: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 p-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           
           <div className="relative md:col-span-2">
@@ -89,6 +95,7 @@ export const AuditLogs: React.FC = () => {
               <option value="rooms">Номерной фонд</option>
               <option value="requests">Сервисные заявки</option>
               <option value="payments">Оплата и финансы</option>
+              <option value="users">Пользователи и права</option>
               <option value="system">Системные события</option>
             </select>
           </div>
@@ -97,15 +104,15 @@ export const AuditLogs: React.FC = () => {
       </div>
 
       {/* Logs Timeline List */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="divide-y divide-slate-100">
-          {filteredLogs.length === 0 ? (
+          {paginatedLogs.length === 0 ? (
             <div className="py-12 text-center text-slate-400 text-xs">
               Записей аудита не найдено.
             </div>
           ) : (
-            filteredLogs.map(log => {
-              const getCategoryBadge = () => {
+            paginatedLogs.map(log => {
+              const getCategoryLabel = () => {
                 switch (log.category) {
                   case 'students':
                     return <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">Студенты</span>;
@@ -115,24 +122,26 @@ export const AuditLogs: React.FC = () => {
                     return <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Заявки</span>;
                   case 'payments':
                     return <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Оплата</span>;
+                  case 'users':
+                    return <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">Права</span>;
                   default:
                     return <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Система</span>;
                 }
               };
 
               return (
-                <div key={log.id} className="p-4 flex items-start gap-3 hover:bg-slate-50/70 transition-colors text-xs">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-500 mt-0.5">
-                    <Clock className="w-4 h-4" />
+                <div key={log.id} className="p-3.5 flex items-start gap-3 hover:bg-slate-50/70 transition-colors text-xs">
+                  <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-500 mt-0.5">
+                    <Clock className="w-3.5 h-3.5" />
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      {getCategoryBadge()}
+                      {getCategoryLabel()}
                       <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                         {log.timestamp}
                       </span>
-                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-300" aria-hidden="true">·</span>
                       <span className="font-semibold text-slate-800">
                         {log.username}
                       </span>
@@ -150,6 +159,14 @@ export const AuditLogs: React.FC = () => {
             })
           )}
         </div>
+
+        <Pagination
+          totalItems={filteredLogs.length}
+          currentPage={safePage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
     </div>

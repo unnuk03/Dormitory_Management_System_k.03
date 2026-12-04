@@ -37,11 +37,13 @@ export const Header: React.FC = () => {
     resetToDefaults,
     exportDatabaseJSON,
     importDatabaseJSON,
-    requests
+    requests,
+    showToast
   } = useDormitory();
 
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Count active pending requests
   const pendingRequestsCount = requests.filter(r => r.status === 'Новая').length;
@@ -57,6 +59,7 @@ export const Header: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    showToast('Резервная копия базы данных сохранена в JSON');
     setDataMenuOpen(false);
   };
 
@@ -67,12 +70,7 @@ export const Header: React.FC = () => {
       reader.onload = (event) => {
         const content = event.target?.result as string;
         if (content) {
-          const success = importDatabaseJSON(content);
-          if (success) {
-            alert('База данных успешно импортирована!');
-          } else {
-            alert('Ошибка импорта: неверный формат файла.');
-          }
+          importDatabaseJSON(content);
         }
       };
       reader.readAsText(file);
@@ -81,10 +79,8 @@ export const Header: React.FC = () => {
   };
 
   const handleReset = () => {
-    if (confirm('Сбросить базу данных общежития к исходному состоянию?')) {
-      resetToDefaults();
-      setDataMenuOpen(false);
-    }
+    setDataMenuOpen(false);
+    setIsResetConfirmOpen(true);
   };
 
   // Build role-specific navigation tabs
@@ -334,6 +330,39 @@ export const Header: React.FC = () => {
         </div>
 
       </div>
+
+      {/* Reset Database Confirmation Modal */}
+      {isResetConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6">
+            <h3 className="font-bold text-sm text-slate-900">
+              Сброс базы данных общежития
+            </h3>
+            <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+              Все локальные изменения (заселения, новые студенты, заявки и квитанции) будут заменены исходными тестовыми данными.
+            </p>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => setIsResetConfirmOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetToDefaults();
+                  setIsResetConfirmOpen(false);
+                }}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white"
+              >
+                Сбросить базу
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

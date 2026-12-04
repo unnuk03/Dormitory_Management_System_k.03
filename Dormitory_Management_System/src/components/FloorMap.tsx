@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
   Bed, 
@@ -49,19 +49,34 @@ export const FloorMap: React.FC = () => {
     activeRole,
     currentUser,
     dutySchedule,
-    setCurrentTab
+    setCurrentTab,
+    floorMapTarget,
+    clearFloorMapTarget,
+    showToast
   } = useDormitory();
 
   const [selectedBlock, setSelectedBlock] = useState<string>('Корпус А');
   const [selectedFloor, setSelectedFloor] = useState<number>(2);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<'blueprint' | 'grid' | 'evacuation'>('blueprint');
   const [filterMode, setFilterMode] = useState<'all' | 'free' | 'full' | 'service'>('all');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [confirmEvictStudentId, setConfirmEvictStudentId] = useState<number | null>(null);
 
   // Settle modal state
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
   const [selectedStudentIdToSettle, setSelectedStudentIdToSettle] = useState<number | ''>('');
+
+  // Sync deep-link target from Dashboard or StudentPortal
+  useEffect(() => {
+    if (floorMapTarget) {
+      setSelectedBlock(floorMapTarget.block);
+      setSelectedFloor(floorMapTarget.floor);
+      setSelectedRoomId(floorMapTarget.roomId ?? null);
+      setFilterMode('all');
+      clearFloorMapTarget();
+    }
+  }, [floorMapTarget, clearFloorMapTarget]);
 
   // Identify student's assigned room
   const isStudent = activeRole === 'Студент';
@@ -69,6 +84,14 @@ export const FloorMap: React.FC = () => {
     ? (students.find(s => s.id === currentUser.studentId) || students[0])
     : null;
   const studentRoomId = currentStudentObj?.roomId;
+  const studentRoomObj = studentRoomId ? rooms.find(r => r.id === studentRoomId) : null;
+
+  // Always derive active selectedRoom from live rooms array
+  const selectedRoom = selectedRoomId ? rooms.find(r => r.id === selectedRoomId) || null : null;
+  const setSelectedRoom = (room: Room | null) => {
+    setSelectedRoomId(room ? room.id : null);
+    setConfirmEvictStudentId(null);
+  };
 
   // Rooms on current block and floor
   const floorRooms = rooms.filter(r => r.block === selectedBlock && r.floor === selectedFloor);
@@ -105,19 +128,22 @@ export const FloorMap: React.FC = () => {
     if (success) {
       setIsSettleModalOpen(false);
       setSelectedStudentIdToSettle('');
-      const updated = rooms.find(r => r.id === selectedRoom.id);
-      if (updated) setSelectedRoom(updated);
     } else {
-      alert('В комнате нет свободных мест.');
+      showToast('В комнате нет свободных мест', 'error');
     }
   };
 
   const handleEvict = (student: Student) => {
-    if (confirm(`Выселить студента ${student.fullName} из комнаты ${selectedRoom?.roomNumber}?`)) {
-      evictStudent(student.id);
-      const updated = rooms.find(r => r.id === selectedRoom?.id);
-      if (updated) setSelectedRoom(updated);
-    }
+    evictStudent(student.id);
+    setConfirmEvictStudentId(null);
+  };
+
+  const handleJumpToMyRoom = () => {
+    if (!studentRoomObj) return;
+    setSelectedBlock(studentRoomObj.block);
+    setSelectedFloor(studentRoomObj.floor);
+    setFilterMode('all');
+    setSelectedRoomId(studentRoomObj.id);
   };
 
   return (
@@ -171,6 +197,16 @@ export const FloorMap: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            {isStudent && studentRoomObj && (
+              <button
+                onClick={handleJumpToMyRoom}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5 text-amber-600" />
+                <span>Найти мою комнату (№ {studentRoomObj.roomNumber})</span>
+              </button>
+            )}
           </div>
 
           {/* View Modes Switcher */}
@@ -410,7 +446,7 @@ export const FloorMap: React.FC = () => {
                 <div className="col-span-8 space-y-3">
                   
                   {/* TOP ROW: NORTH WING RESIDENTIAL ROOMS */}
-                  <div className="grid grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-5 gap-2.5">
                     {northWing.map(room => (
                       <BlueprintRoomItem
                         key={room.id}
@@ -455,7 +491,7 @@ export const FloorMap: React.FC = () => {
                   </div>
 
                   {/* BOTTOM ROW: SOUTH WING RESIDENTIAL ROOMS */}
-                  <div className="grid grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-5 gap-2.5">
                     {southWing.map(room => (
                       <BlueprintRoomItem
                         key={room.id}
@@ -523,7 +559,7 @@ export const FloorMap: React.FC = () => {
                 </div>
 
                 <div className="text-slate-400">
-                  М 1:100 · Проект ИСУ Общежития Самадов М. 2026 г.
+                  М 1:100 · Типовой план этажа ИСУ «Общежитие» · 2026 г.
                 </div>
               </div>
 
@@ -540,7 +576,7 @@ export const FloorMap: React.FC = () => {
               <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
                 Северное крыло ({northWing.length} комнат)
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {northWing.map(room => (
                   <RoomPlanCard 
                     key={room.id}
@@ -572,7 +608,7 @@ export const FloorMap: React.FC = () => {
               <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
                 Южное крыло ({southWing.length} комнат)
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {southWing.map(room => (
                   <RoomPlanCard 
                     key={room.id}
@@ -801,13 +837,30 @@ export const FloorMap: React.FC = () => {
                         </div>
 
                         {!isStudent && (
-                          <button
-                            onClick={() => handleEvict(student)}
-                            title="Выселить из комнаты"
-                            className="text-red-500 hover:text-red-700 p-1.5 rounded-md hover:bg-red-50 transition-colors shrink-0"
-                          >
-                            <UserMinus className="w-4 h-4" />
-                          </button>
+                          confirmEvictStudentId === student.id ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleEvict(student)}
+                                className="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-semibold"
+                              >
+                                Выселить
+                              </button>
+                              <button
+                                onClick={() => setConfirmEvictStudentId(null)}
+                                className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px]"
+                              >
+                                Нет
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmEvictStudentId(student.id)}
+                              title="Выселить из комнаты"
+                              className="text-red-500 hover:text-red-700 p-1.5 rounded-md hover:bg-red-50 transition-colors shrink-0"
+                            >
+                              <UserMinus className="w-4 h-4" />
+                            </button>
+                          )
                         )}
                       </div>
                     ))}

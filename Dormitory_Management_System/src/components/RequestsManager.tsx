@@ -3,24 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Wrench, 
   Plus, 
   Search, 
-  Filter, 
-  Clock, 
-  CheckCircle2, 
   AlertTriangle, 
-  UserCheck, 
   LayoutGrid, 
   List, 
-  X,
-  MessageSquare,
-  ShieldAlert
+  X
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
 import { ServiceRequest, RequestType, RequestPriority, RequestStatus } from '../types/dormitory';
+import { Pagination } from './Pagination';
 
 export const RequestsManager: React.FC = () => {
   const { 
@@ -30,13 +25,20 @@ export const RequestsManager: React.FC = () => {
     createRequest, 
     updateRequestStatus, 
     activeRole, 
-    currentUser 
+    currentUser,
+    showToast
   } = useDormitory();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, typeFilter, statusFilter]);
 
   // New Request Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -92,7 +94,7 @@ export const RequestsManager: React.FC = () => {
   const handleSubmitRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim() || !roomNumber.trim()) {
-      alert('Пожалуйста, заполните описание проблемы и номер комнаты.');
+      showToast('Пожалуйста, заполните описание проблемы и номер комнаты', 'error');
       return;
     }
 
@@ -261,7 +263,12 @@ export const RequestsManager: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredRequests.map(req => {
+                  filteredRequests
+                    .slice(
+                      (Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize))) - 1) * pageSize,
+                      Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize))) * pageSize
+                    )
+                    .map(req => {
                     const isUrgent = req.priority === 'Срочный' || req.priority === 'Аварийный';
 
                     return (
@@ -351,6 +358,14 @@ export const RequestsManager: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            totalItems={filteredRequests.length}
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize)))}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       )}
 

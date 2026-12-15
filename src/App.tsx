@@ -17,10 +17,45 @@ import { StudentPortal } from './components/StudentPortal';
 import { HomePortal } from './components/HomePortal';
 import { UserManagement } from './components/UserManagement';
 import { StudentDuties } from './components/StudentDuties';
-import { Building2, Shield, HeartHandshake } from 'lucide-react';
+import { Building2, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+
+const ToastBanner: React.FC = () => {
+  const { toast, clearToast } = useDormitory();
+  if (!toast) return null;
+
+  const styles =
+    toast.type === 'error'
+      ? 'bg-red-900 text-white border-red-700'
+      : toast.type === 'info'
+        ? 'bg-slate-900 text-white border-slate-700'
+        : 'bg-emerald-900 text-white border-emerald-700';
+
+  const Icon =
+    toast.type === 'error'
+      ? AlertCircle
+      : toast.type === 'info'
+        ? Info
+        : CheckCircle2;
+
+  return (
+    <div className="fixed bottom-5 right-5 z-50 max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150 no-print">
+      <div className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium ${styles}`}>
+        <Icon className="w-4 h-4 shrink-0" />
+        <span className="leading-snug">{toast.message}</span>
+        <button
+          onClick={clearToast}
+          className="ml-1 p-0.5 rounded hover:bg-white/15 shrink-0"
+          aria-label="Закрыть уведомление"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const MainContent: React.FC = () => {
-  const { currentTab, activeRole } = useDormitory();
+  const { currentTab } = useDormitory();
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -51,6 +86,9 @@ export default function App() {
         <div className="flex-1">
           <MainContent />
         </div>
+
+        {/* Global Toast Feedback */}
+        <ToastBanner />
 
         {/* Footer */}
         <footer className="mt-12 border-t border-slate-200 bg-white py-6 text-xs text-slate-500">

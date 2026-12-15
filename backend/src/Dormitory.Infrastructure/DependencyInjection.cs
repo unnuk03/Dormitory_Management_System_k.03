@@ -1,0 +1,49 @@
+using Dormitory.Application.Common.Interfaces;
+using Dormitory.Infrastructure.Identity;
+using Dormitory.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dormitory.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+
+        services.AddDbContext<DormitoryDbContext>(options =>
+        {
+            options.UseNpgsql(
+                string.IsNullOrWhiteSpace(connectionString) ? null : connectionString,
+                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", "public"));
+        });
+
+        services
+            .AddIdentity<ApplicationUser, ApplicationRole>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireNonAlphanumeric = false;
+
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddEntityFrameworkStores<DormitoryDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.AddScoped<IDatabaseHealthChecker, DatabaseHealthChecker>();
+        services.AddScoped<IRoleInitializer, SystemRoleInitializer>();
+
+        return services;
+    }
+}

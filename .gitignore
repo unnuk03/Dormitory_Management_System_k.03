@@ -1,8 +1,11 @@
+.aistudio/
 node_modules/
-build/
 dist/
+bin/
+obj/
+TestResults/
 coverage/
-.DS_Store
-*.log
-.env*
-!.env.example
+.vs/
+.idea/
+*.user
+*.suo

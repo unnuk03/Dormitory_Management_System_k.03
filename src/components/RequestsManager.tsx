@@ -3,24 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Wrench, 
   Plus, 
   Search, 
-  Filter, 
-  Clock, 
-  CheckCircle2, 
   AlertTriangle, 
-  UserCheck, 
   LayoutGrid, 
   List, 
-  X,
-  MessageSquare,
-  ShieldAlert
+  X
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
 import { ServiceRequest, RequestType, RequestPriority, RequestStatus } from '../types/dormitory';
+import { Pagination } from './Pagination';
 
 export const RequestsManager: React.FC = () => {
   const { 
@@ -30,13 +25,20 @@ export const RequestsManager: React.FC = () => {
     createRequest, 
     updateRequestStatus, 
     activeRole, 
-    currentUser 
+    currentUser,
+    showToast
   } = useDormitory();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, typeFilter, statusFilter]);
 
   // New Request Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -44,7 +46,6 @@ export const RequestsManager: React.FC = () => {
   const [requestType, setRequestType] = useState<RequestType>('Сантехника');
   const [priority, setPriority] = useState<RequestPriority>('Обычный');
   const [description, setDescription] = useState('');
-  const [roomNumber, setRoomNumber] = useState('');
 
   // Manage Request Modal (assign staff / update status)
   const [managingRequest, setManagingRequest] = useState<ServiceRequest | null>(null);
@@ -60,19 +61,46 @@ export const RequestsManager: React.FC = () => {
     'Комендант Соколова А.В.',
   ];
 
-  // If user is a student, preset studentId & room
-  const studentUserObj = activeRole === 'Студент' 
-    ? students.find(s => s.id === currentUser.studentId)
+  const isStudent = activeRole === 'Студент';
+  const effectiveStudent = isStudent && currentUser.studentId != null
+    ? (students.find(s => s.id === currentUser.studentId) || null)
+    : null;
+
+  const eligibleResidentStudents = students.filter(s => {
+    if (s.status !== 'Проживает' || s.roomId == null) return false;
+    const r = rooms.find(room => room.id === s.roomId);
+    return Boolean(r && !r.isServiceRoom);
+  });
+
+  const effectiveStudentRoom = effectiveStudent?.roomId != null
+    ? (rooms.find(r => r.id === effectiveStudent.roomId && !r.isServiceRoom) || null)
+    : null;
+
+  const isLinkedStudentLiving = Boolean(
+    effectiveStudent && effectiveStudent.status === 'Проживает' && effectiveStudentRoom
+  );
+
+  const activeApplicant = isStudent
+    ? effectiveStudent
+    : (eligibleResidentStudents.find(s => s.id === Number(selectedStudentId)) || null);
+
+  const activeApplicantRoom = activeApplicant?.roomId != null
+    ? (rooms.find(r => r.id === activeApplicant.roomId && !r.isServiceRoom) || null)
     : null;
 
   const handleOpenAdd = () => {
-    if (studentUserObj) {
-      setSelectedStudentId(studentUserObj.id);
-      const studentRoom = rooms.find(r => r.id === studentUserObj.roomId);
-      setRoomNumber(studentRoom ? studentRoom.roomNumber : '');
+    if (isStudent) {
+      if (!effectiveStudent) {
+        showToast('Невозможно подать заявку: профиль студента не привязан', 'error');
+        return;
+      }
+      if (!isLinkedStudentLiving || !effectiveStudentRoom) {
+        showToast('Подача заявки доступна только студентам, проживающим в общежитии', 'error');
+        return;
+      }
+      setSelectedStudentId(effectiveStudent.id);
     } else {
       setSelectedStudentId('');
-      setRoomNumber('');
     }
     setRequestType('Сантехника');
     setPriority('Обычный');
@@ -80,36 +108,54 @@ export const RequestsManager: React.FC = () => {
     setIsAddModalOpen(true);
   };
 
-  const handleStudentSelect = (studentIdNum: number) => {
-    setSelectedStudentId(studentIdNum);
-    const st = students.find(s => s.id === studentIdNum);
-    if (st && st.roomId) {
-      const r = rooms.find(room => room.id === st.roomId);
-      if (r) setRoomNumber(r.roomNumber);
-    }
+  const handleStudentSelect = (studentIdValue: number | '') => {
+    setSelectedStudentId(studentIdValue);
   };
 
   const handleSubmitRequest = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim() || !roomNumber.trim()) {
-      alert('Пожалуйста, заполните описание проблемы и номер комнаты.');
+    if (!description.trim()) {
+      showToast('Пожалуйста, заполните описание проблемы', 'error');
       return;
     }
 
-    const st = students.find(s => s.id === Number(selectedStudentId));
-    const studentName = st ? st.fullName : (currentUser.fullName || 'Студент');
+    const applicant = isStudent
+      ? effectiveStudent
+      : (students.find(s => s.id === Number(selectedStudentId)) || null);
 
-    createRequest({
+    if (!applicant) {
+      showToast('Невозможно создать заявку: профиль студента не выбран или не привязан', 'error');
+      return;
+    }
+
+    if (applicant.status !== 'Проживает') {
+      showToast('Заявку можно подать только для студента со статусом «Проживает»', 'error');
+      return;
+    }
+
+    const applicantRoom = applicant.roomId != null
+      ? (rooms.find(r => r.id === applicant.roomId) || null)
+      : null;
+
+    if (!applicantRoom || applicantRoom.isServiceRoom) {
+      showToast('Невозможно создать заявку: у студента не назначена жилая комната', 'error');
+      return;
+    }
+
+    const created = createRequest({
       requestType,
       priority,
-      description,
-      roomNumber,
-      studentId: st ? st.id : (currentUser.studentId || 101),
-      studentName,
+      description: description.trim(),
+      roomNumber: applicantRoom.roomNumber,
+      studentId: applicant.id,
+      studentName: applicant.fullName,
       assignedUser: 'Не назначен',
     });
 
-    setIsAddModalOpen(false);
+    if (created) {
+      setDescription('');
+      setIsAddModalOpen(false);
+    }
   };
 
   const handleSaveManage = () => {
@@ -119,13 +165,8 @@ export const RequestsManager: React.FC = () => {
   };
 
   // Filter requests
-  const isStudent = activeRole === 'Студент';
-  const effectiveStudent = isStudent 
-    ? (students.find(s => s.id === currentUser.studentId) || students[0]) 
-    : null;
-
-  const sourceRequests = isStudent && effectiveStudent
-    ? requests.filter(r => r.studentId === effectiveStudent.id)
+  const sourceRequests = isStudent
+    ? (effectiveStudent ? requests.filter(r => r.studentId === effectiveStudent.id) : [])
     : requests;
 
   const filteredRequests = sourceRequests.filter(req => {
@@ -139,6 +180,18 @@ export const RequestsManager: React.FC = () => {
 
     return matchesSearch && matchesType && matchesStatus;
   });
+
+  if (isStudent && !effectiveStudent) {
+    return (
+      <div className="bg-white rounded-2xl border border-amber-200 p-8 text-center max-w-xl mx-auto my-8 shadow-sm">
+        <h3 className="text-base font-bold text-slate-900">Профиль студента не привязан</h3>
+        <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+          К вашей учётной записи (<span className="font-semibold text-slate-800">{currentUser.fullName}</span>) не привязан профиль проживающего в общежитии.
+          Просмотр и подача сервисных заявок доступны только при наличии привязанного профиля студента.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -181,13 +234,25 @@ export const RequestsManager: React.FC = () => {
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors"
+            disabled={isStudent && !isLinkedStudentLiving}
+            title={
+              isStudent && !isLinkedStudentLiving
+                ? 'Подача заявок доступна только проживающим студентам с назначенной комнатой'
+                : undefined
+            }
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
             <span>Подать заявку</span>
           </button>
         </div>
       </div>
+
+      {isStudent && effectiveStudent && !isLinkedStudentLiving && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-900">
+          Подача новых сервисных заявок недоступна: ваш текущий статус в системе — «{effectiveStudent.status}»{!effectiveStudentRoom ? ', жилая комната не назначена' : ''}.
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
@@ -261,7 +326,12 @@ export const RequestsManager: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredRequests.map(req => {
+                  filteredRequests
+                    .slice(
+                      (Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize))) - 1) * pageSize,
+                      Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize))) * pageSize
+                    )
+                    .map(req => {
                     const isUrgent = req.priority === 'Срочный' || req.priority === 'Аварийный';
 
                     return (
@@ -351,6 +421,14 @@ export const RequestsManager: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            totalItems={filteredRequests.length}
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(filteredRequests.length / pageSize)))}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       )}
 
@@ -450,37 +528,47 @@ export const RequestsManager: React.FC = () => {
 
             <form onSubmit={handleSubmitRequest} className="mt-4 space-y-4 text-xs">
               
-              {/* Student selection (if not prefilled) */}
-              {!studentUserObj && (
+              {/* Student selection (staff selects from living residents; student uses linked profile) */}
+              {!isStudent ? (
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Студент (заявитель) *</label>
-                  <select
-                    required
-                    value={selectedStudentId}
-                    onChange={(e) => handleStudentSelect(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
-                  >
-                    <option value="">-- Выберите студента --</option>
-                    {students.map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.fullName} ({s.faculty}, комната {rooms.find(r => r.id === s.roomId)?.roomNumber || 'не назначена'})
-                      </option>
-                    ))}
-                  </select>
+                  {eligibleResidentStudents.length === 0 ? (
+                    <div className="p-2.5 bg-amber-50 text-amber-800 rounded-lg border border-amber-200">
+                      Нет проживающих студентов с назначенной жилой комнатой.
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={selectedStudentId}
+                      onChange={(e) => handleStudentSelect(e.target.value ? Number(e.target.value) : '')}
+                      className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
+                    >
+                      <option value="">-- Выберите студента --</option>
+                      {eligibleResidentStudents.map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.fullName} ({s.faculty}, комната № {rooms.find(r => r.id === s.roomId)?.roomNumber || '—'})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Заявитель</label>
+                  <div className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800">
+                    {effectiveStudent?.fullName}
+                  </div>
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Номер комнаты *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Например: 204Б"
-                    value={roomNumber}
-                    onChange={(e) => setRoomNumber(e.target.value)}
-                    className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none font-bold"
-                  />
+                  <label className="block font-semibold text-slate-700 mb-1">Комната заявителя</label>
+                  <div className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50 font-bold text-slate-800">
+                    {activeApplicantRoom
+                      ? `№ ${activeApplicantRoom.roomNumber} (${activeApplicantRoom.block})`
+                      : <span className="font-normal text-slate-400">Определится после выбора студента</span>}
+                  </div>
                 </div>
 
                 <div>

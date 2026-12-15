@@ -1,20 +1,30 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Информационная система общежития
 
-# Run and deploy your AI Studio app
+Веб-приложение для автоматизации управления общежитием института.
 
-This contains everything you need to run your app locally.
+## Технологии
 
-View your app in AI Studio: https://ai.studio/apps/5e3b6e1a-c842-4075-8f9b-cf0e278a3510
+### Frontend
+- React
+- TypeScript
+- Vite
 
-## Run Locally
+### Backend
+- C#
+- ASP.NET Core Web API
+- Entity Framework Core
+- PostgreSQL
 
-**Prerequisites:**  Node.js
+## Структура проекта
 
+- `src/` — клиентская часть приложения.
+- `backend/` — серверная часть приложения.
+- `backend/tests/` — автоматизированные тесты backend.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Назначение
+
+Система предназначена для управления студентами, комнатами общежития, заявками и другими процессами проживания.
+
+## Статус
+
+Учебный проект.

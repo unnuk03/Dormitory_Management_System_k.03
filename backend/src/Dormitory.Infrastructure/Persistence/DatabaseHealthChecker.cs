@@ -26,8 +26,7 @@ public sealed class DatabaseHealthChecker : IDatabaseHealthChecker
         var checkedAt = DateTimeOffset.UtcNow;
         var connectionString = _configuration.GetConnectionString("DefaultConnection");
 
-        if (string.IsNullOrWhiteSpace(connectionString) ||
-            connectionString.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase))
+        if (!PostgresConnectionStringResolver.IsConfigured(connectionString))
         {
             return new DatabaseHealthResponse(
                 Status: "Unhealthy",

@@ -18,6 +18,11 @@ public interface IDevelopmentAdminBootstrapper
         CancellationToken cancellationToken = default);
 }
 
+public interface IInitialAdminBootstrapper
+{
+    Task<BootstrapAdminResult> BootstrapAsync(CancellationToken cancellationToken = default);
+}
+
 public sealed record BootstrapAdminResult(
     bool Executed,
     bool Created,

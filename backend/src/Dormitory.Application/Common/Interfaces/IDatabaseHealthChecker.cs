@@ -6,3 +6,8 @@ public interface IDatabaseHealthChecker
 {
     Task<DatabaseHealthResponse> CheckAsync(CancellationToken cancellationToken = default);
 }
+
+public interface IDatabaseMigrationRunner
+{
+    Task MigrateAsync(CancellationToken cancellationToken = default);
+}

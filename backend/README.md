@@ -87,9 +87,16 @@ dotnet run --project src/Dormitory.Api/Dormitory.Api.csproj
 
 ## Работа с миграциями EF Core
 
-> **Важно:** на данном этапе миграции EF Core ещё не создавались, а автоматическое удаление/пересоздание БД не выполняется.
+В проекте уже присутствуют миграции в `src/Dormitory.Infrastructure/Persistence/Migrations/`:
+- `20261001000001_InitialBaselineSchema`
+- `20261216000002_FlexibleFloorsAndServiceFirstFloor`
+- `20261217145223_RoomIntegrityAndArchivalConstraints`
 
-Когда потребуется создать или применить миграцию из каталога `backend/`:
+Автоматическое удаление или пересоздание БД (`EnsureDeleted` / `EnsureCreated`) **никогда не выполняется**. По умолчанию автоматическое применение миграций на старте выключено (`Database:ApplyMigrationsOnStartup=false`). При необходимости безопасного применения ожидающих миграций можно использовать:
+- переменную окружения `Database__ApplyMigrationsOnStartup=true` (вызывает исключительно `Database.MigrateAsync()`), или
+- однократную CLI-команду `--migrate`, или `dotnet ef database update`.
+
+Когда потребуется создать или применить новую миграцию из каталога `backend/`:
 
 ### Создание миграции
 
@@ -118,10 +125,19 @@ dotnet ef database update \
 
 ---
 
+## Публикация в Docker / Render и подключение Neon
+
+- **Docker**: используйте корневой `Dockerfile` (контекст сборки `.` — корень репозитория). Контейнер запускается от непривилегированного пользователя (`$APP_UID`) и слушает порт из переменной `PORT` (по умолчанию `8080`).
+- **PostgreSQL / Neon**: `ConnectionStrings__DefaultConnection` поддерживает как стандартный формат Npgsql (`Host=...;Port=5432;Database=...;Username=...;Password=...;SSL Mode=Require`), так и URL-формат `postgres://...` / `postgresql://...` (с автоматическим приведением `SslMode=Require` для внешних хостов).
+- **Reverse Proxy & Vercel Rewrites**: настроены `ForwardedHeaders` (`X-Forwarded-For`, `X-Forwarded-Proto` для доверенных внутренних сетей proxy) и `SameSite=Lax` cookie (`Dormitory.Auth`, `Dormitory.XSRF`), что обеспечивает работу через единый домен при проксировании `/api/(.*)` через Vercel Rewrites.
+- **Первоначальный администратор в Production**: задайте `BootstrapAdmin__Enabled=true`, `BootstrapAdmin__Email` и `BootstrapAdmin__Password` только для первого запуска (создаётся только если в БД ещё нет администратора; существующие пользователи и пароли не перезаписываются). После успешного создания отключите `BootstrapAdmin__Enabled=false` и удалите пароль из переменных окружения.
+
+---
+
 ## Принципы безопасности каркаса (по спецификации 2.7)
 
-- **Глобальная авторизация (FallbackPolicy):** все контроллеры и маршруты по умолчанию требуют аутентифицированного пользователя; публичный доступ разрешён только явно размеченным маршрутам (`/api/health`, `/api/health/db`, `/api/antiforgery/token`, а в `Development` — OpenAPI/Swagger).
+- **Глобальная авторизация (FallbackPolicy):** все контроллеры и маршруты по умолчанию требуют аутентифицированного пользователя; публичный доступ разрешён только явно размеченным маршрутам (`/api/health`, `/api/health/db`, `/api/antiforgery/token`, `/api/auth/login`, а в `Development` — OpenAPI/Swagger).
 - **Cookie-аутентификация + CSRF:** JWT не используется; настроены `HttpOnly` Identity Cookie, скользящая сессия, `SecurityStampValidator` (интервал 15 с) и глобальная проверка `AutoValidateAntiforgeryFilter` (`X-XSRF-TOKEN`).
-- **Роли и их инициализация:** `Admin`, `Commandant`, `Student`. Отдельная роль `Master` отсутствует; уникальный индекс `ux_user_single_role` запрещает более 1 роли на пользователя в `asp_net_user_roles`. Идемпотентное создание отсутствующих ролей выполняется через `IRoleInitializer` (`SystemRoleInitializer`) только по явному запуску (`dotnet run --project src/Dormitory.Api/Dormitory.Api.csproj -- --init-roles`) или при включении `Identity:InitializeRolesOnStartup=true` (по умолчанию `false`), без создания пользователей с жёстко заданными паролями и без выполнения на каждом HTTP-запросе.
+- **Роли и их инициализация:** `Admin`, `Commandant`, `Student`. Отдельная роль `Master` отсутствует; уникальный индекс `ux_user_single_role` запрещает более 1 роли на пользователя в `asp_net_user_roles`. Идемпотентное создание отсутствующих ролей выполняется через `IRoleInitializer` (`SystemRoleInitializer`) по явному запуску (`--init-roles`) или при `Identity:InitializeRolesOnStartup=true`, без выполнения на каждом HTTP-запросе.
 - **CORS:** разрешены только явные источники из `Cors:AllowedOrigins` с `AllowCredentials()` (без wildcard `*`).
 - **Диагностика и ошибки:** `GlobalExceptionHandler` возвращает единый RFC 7807 `ProblemDetails` без утечки паролей, строк подключения и стек-трейсов; `/api/health/db` корректно отдаёт `503 Service Unavailable` при недоступной или ненастроенной PostgreSQL.

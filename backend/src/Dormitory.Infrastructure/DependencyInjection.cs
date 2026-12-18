@@ -17,12 +17,13 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-
         services.AddDbContext<DormitoryDbContext>(options =>
         {
+            var rawConnectionString = configuration.GetConnectionString("DefaultConnection");
+            var resolvedConnectionString = PostgresConnectionStringResolver.Resolve(rawConnectionString);
+
             options.UseNpgsql(
-                string.IsNullOrWhiteSpace(connectionString) ? null : connectionString,
+                resolvedConnectionString,
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", "public"));
         });
 
@@ -45,9 +46,11 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.AddScoped<IDatabaseHealthChecker, DatabaseHealthChecker>();
+        services.AddScoped<IDatabaseMigrationRunner, DatabaseMigrationRunner>();
         services.AddScoped<IRoleInitializer, SystemRoleInitializer>();
         services.AddScoped<IStudentProfileLookup, StudentProfileLookup>();
         services.AddScoped<IDevelopmentAdminBootstrapper, DevelopmentAdminBootstrapper>();
+        services.AddScoped<IInitialAdminBootstrapper, InitialAdminBootstrapper>();
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IDormitoryDataSeeder, DormitoryDataSeeder>();
         services.AddScoped<IDemoStudentSeeder, DemoStudentSeeder>();

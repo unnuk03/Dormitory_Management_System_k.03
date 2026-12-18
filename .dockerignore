@@ -1,0 +1,34 @@
+# Exclude frontend files from backend Docker build context (keep backend/src intact)
+/src
+/public
+/dist
+/node_modules
+/index.html
+/package.json
+/bun.lock
+/tsconfig.json
+/vite.config.ts
+/vercel.json
+/metadata.json
+/.env
+/.env.*
+
+# Exclude build artifacts, tests output, IDE files, and secrets anywhere
+**/bin/
+**/obj/
+**/out/
+**/publish/
+**/TestResults/
+**/coverage/
+**/.env
+**/.env.*
+**/appsettings.*.local.json
+**/secrets.json
+
+.git/
+.aistudio/
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

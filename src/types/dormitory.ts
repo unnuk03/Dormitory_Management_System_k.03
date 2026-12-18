@@ -6,13 +6,13 @@
 export type UserRole = 'Администратор' | 'Комендант' | 'Студент';
 
 export interface User {
-  id: number;
+  id: string | number;
   username: string;
   fullName: string;
   role: UserRole;
   email: string;
   phone?: string;
-  office?: string; // e.g. "Кабинет коменданта № 100 (1 этаж)"
+  office?: string; // e.g. "Кабинет коменданта (1 этаж, рядом с главным входом)"
   officeHours?: string; // e.g. "Пн–Пт: 08:30 – 17:30"
   statusNotice?: string; // e.g. "На рабочем месте" | "Обход общежития"
   avatar?: string;
@@ -36,23 +36,67 @@ export interface Student {
   gender: 'мужской' | 'женский';
 }
 
+export interface DormitoryBlock {
+  id: number;
+  code: string;
+  name: string;
+  roomSuffix: string;
+  floorsCount: number; // >= 2: 1-й этаж — служебный, этажи 2..floorsCount — жилые
+  livingRoomsPerFloor: number;
+  hasElevator: boolean;
+  isActive: boolean;
+  description?: string;
+  // Server aggregates (read-only from Backend API)
+  createdAt?: string;
+  livingRoomsCount?: number;
+  serviceRoomsCount?: number;
+  archivedRoomsCount?: number;
+  totalCapacity?: number;
+  serverOccupiedSpaces?: number;
+  serverFreeSpaces?: number;
+}
+
+export type ServiceRoomType =
+  | 'kitchen'
+  | 'laundry'
+  | 'study'
+  | 'restroom'
+  | 'commandant_office'
+  | 'technical'
+  | 'elevator';
+
+export interface RoomEquipmentItem {
+  id: number;
+  itemName: string;
+  quantity: number;
+}
+
 export interface Room {
   id: number;
   roomNumber: string;
-  block: string; // 'Корпус А' | 'Корпус Б'
-  floor: number; // 1 | 2 | 3 | 4
-  capacity: number; // e.g. 2, 3, 4
-  freeSpaces: number;
-  genderPreference: 'мужской' | 'женский' | 'любой';
-  type: 'Стандарт' | 'Комфорт' | 'Блочный';
+  block: string; // e.g. 'Корпус А', 'Корпус Б', или новый корпус
+  blockId?: number;
+  floor: number; // 1 = служебный, 2..N = жилые этажи
+  capacity: number; // 0 для служебных помещений, >= 1 для жилых
+  freeSpaces: number; // Эффективное свободное число мест (с учётом временного локального расчёта по students)
+  serverOccupiedSpaces?: number; // Серверный агрегат occupiedSpaces из PostgreSQL (не перезаписывается)
+  serverFreeSpaces?: number; // Серверный агрегат freeSpaces из PostgreSQL (не перезаписывается)
+  localOccupiedSpaces?: number; // Временная занятость по локальному массиву students
+  genderPreference: 'мужской' | 'женский' | 'любой' | null;
+  type: 'Стандарт' | 'Комфорт' | 'Блочный' | null;
   hasBalcony?: boolean;
   notes?: string;
   // Service room fields
   isServiceRoom?: boolean;
-  serviceType?: 'kitchen' | 'laundry' | 'study' | 'elevator' | 'restroom';
+  serviceType?: ServiceRoomType | null;
+  serviceTypeId?: number | null;
+  serviceTypeCode?: string | null;
+  serviceTypeName?: string | null;
   equipment?: string[];
+  equipmentItems?: RoomEquipmentItem[];
   operatingHours?: string;
   statusNotes?: string;
+  isArchived?: boolean;
 }
 
 export type RequestType = 
@@ -106,14 +150,29 @@ export interface Announcement {
   isPinned?: boolean;
 }
 
+export type DutyArea =
+  | 'Общая кухня (1 этаж)'
+  | 'Читальный зал (1 этаж)'
+  | 'Прачечная (1 этаж)'
+  | 'Санузлы (1 этаж)'
+  | 'Техническое помещение (1 этаж)'
+  | 'Коридор и холл'
+  | 'Кухня этажа'
+  | 'Читальный зал';
+
 export interface DutySchedule {
   id: number;
   date: string;
   dayOfWeek: string;
   roomNumber: string;
   block: string;
-  floor: number;
-  area: 'Кухня этажа' | 'Коридор и холл' | 'Читальный зал';
+  floor: number; // Этаж проживания дежурной комнаты (2..N)
+  residentFloor?: number;
+  dutyBlock?: string;
+  dutyFloor?: number; // Этаж объекта дежурства (1 или 2..N)
+  dutyRoomId?: number;
+  dutyTargetKind?: 'service_room' | 'architectural_zone';
+  area: DutyArea;
   responsibleStudents: string[];
   isCompleted: boolean;
 }

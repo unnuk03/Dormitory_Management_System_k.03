@@ -1,0 +1,35 @@
+# Build artifacts
+bin/
+obj/
+out/
+publish/
+
+# IDE / User-specific
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results & coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.cobertura.xml
+*.opencover.xml
+coverage*.xml
+coverage*.json
+
+# Secrets and local environment overrides
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json
+
+# OS files
+.DS_Store
+Thumbs.db

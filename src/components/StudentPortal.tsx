@@ -24,7 +24,8 @@ import {
   X
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
-import { ServiceRequest, RequestType, RequestPriority, Payment } from '../types/dormitory';
+import { RequestType, RequestPriority, Payment } from '../types/dormitory';
+import { CertificateModal } from './PrintableForms';
 
 export const StudentPortal: React.FC = () => {
   const { 
@@ -35,12 +36,15 @@ export const StudentPortal: React.FC = () => {
     payments, 
     createRequest,
     commandantUser,
-    setCurrentTab
+    setCurrentTab,
+    openFloorMapAt
   } = useDormitory();
 
-  // Find linked student record
-  const student = students.find(s => s.id === currentUser.studentId) || students[0];
-  const room = rooms.find(r => r.id === student?.roomId);
+  // Find linked student record without falling back to another student
+  const student = currentUser.studentId != null
+    ? (students.find(s => s.id === currentUser.studentId) || null)
+    : null;
+  const room = student ? rooms.find(r => r.id === student.roomId) : undefined;
 
   // Roommates
   const roommates = room 
@@ -57,8 +61,9 @@ export const StudentPortal: React.FC = () => {
   const [priority, setPriority] = useState<RequestPriority>('Обычный');
   const [description, setDescription] = useState('');
 
-  // Receipt Modal State
+  // Receipt & Certificate Modal State
   const [viewingReceipt, setViewingReceipt] = useState<Payment | null>(null);
+  const [isCertificateOpen, setIsCertificateOpen] = useState(false);
 
   const handleSubmitRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +89,15 @@ export const StudentPortal: React.FC = () => {
 
   if (!student) {
     return (
-      <div className="p-12 text-center text-slate-500 text-xs">
-        Профиль студента не найден.
+      <div className="bg-white rounded-2xl border border-amber-200 p-8 text-center max-w-xl mx-auto my-8 shadow-sm">
+        <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+          <AlertCircle className="w-6 h-6" />
+        </div>
+        <h3 className="text-base font-bold text-slate-900">Профиль студента не привязан</h3>
+        <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+          К учётной записи <span className="font-semibold text-slate-800">{currentUser.fullName}</span> не привязан
+          профиль проживающего (или карточка студента была удалена). Обратитесь к администратору общежития для привязки профиля.
+        </p>
       </div>
     );
   }
@@ -161,15 +173,26 @@ export const StudentPortal: React.FC = () => {
                     {room ? `Комната № ${room.roomNumber}` : 'Комната не назначена'}
                   </h3>
                   <div className="text-[11px] text-slate-500">
-                    {room ? `${room.block}, ${room.floor} этаж · ${room.type}` : 'Заявление находится на рассмотрении'}
+                    {room
+                      ? `${room.block}, ${room.floor} этаж${room.type ? ` · ${room.type}` : ''}`
+                      : 'Заявление находится на рассмотрении'}
                   </div>
                 </div>
               </div>
 
               {room && (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {room.capacity - room.freeSpaces} из {room.capacity} мест занято
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => openFloorMapAt(room.block, room.floor, room.id)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>На карте этажа</span>
+                  </button>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {room.capacity - room.freeSpaces} из {room.capacity} мест занято
+                  </span>
+                </div>
               )}
             </div>
 
@@ -236,12 +259,12 @@ export const StudentPortal: React.FC = () => {
             <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
               <span className="flex items-center gap-1 font-mono font-medium text-blue-700">
                 <Phone className="w-3.5 h-3.5" />
-                {commandantUser?.phone || '+7 (495) 789-20-41'}
+                {commandantUser?.phone || '+992 (92) 777-12-34'}
               </span>
               <span>·</span>
               <span className="flex items-center gap-1 text-slate-600">
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                {commandantUser?.office || 'Кабинет № 100 (1 этаж)'}
+                {commandantUser?.office || 'Кабинет коменданта (1 этаж, рядом с главным входом)'}
               </span>
               <span>·</span>
               <span className="flex items-center gap-1 text-slate-500">
@@ -254,15 +277,22 @@ export const StudentPortal: React.FC = () => {
 
         <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
           <button
+            onClick={() => setIsCertificateOpen(true)}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-slate-700 text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+          >
+            <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Справка о проживании</span>
+          </button>
+          <button
             onClick={() => setCurrentTab('student_duties')}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-slate-700 text-xs font-semibold shadow-sm transition-colors"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-slate-700 text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
           >
             <Calendar className="w-3.5 h-3.5 text-indigo-600" />
             <span>График дежурств</span>
           </button>
           <button
             onClick={() => setIsNewRequestOpen(true)}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
           >
             <Wrench className="w-3.5 h-3.5" />
             <span>Подать заявку</span>
@@ -456,8 +486,8 @@ export const StudentPortal: React.FC = () => {
 
       {/* Receipt Modal */}
       {viewingReceipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full p-6 animate-in fade-in zoom-in-95 duration-150 my-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto print-modal-backdrop">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full p-6 my-8 print-modal-card">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 no-print">
               <span className="font-bold text-sm text-slate-900">
                 Квитанция об оплате проживания
@@ -527,6 +557,16 @@ export const StudentPortal: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Certificate Modal */}
+      {isCertificateOpen && student && (
+        <CertificateModal
+          student={student}
+          room={room}
+          commandantName={commandantUser?.fullName || 'Соколова А.В.'}
+          onClose={() => setIsCertificateOpen(false)}
+        />
       )}
 
     </div>

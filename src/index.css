@@ -29,23 +29,45 @@
   background: rgba(100, 116, 139, 0.6);
 }
 
-/* Print Styles for Official University Receipts */
+/* Print Styles for Official University Receipts & Reports */
 @media print {
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
   body * {
     visibility: hidden;
   }
-  #printable-receipt, #printable-receipt * {
+  #printable-receipt, #printable-receipt *,
+  #printable-document, #printable-document * {
     visibility: visible;
   }
-  #printable-receipt {
+  #printable-receipt,
+  #printable-document {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
     margin: 0;
-    padding: 20px;
+    padding: 16px;
+    border: none !important;
     background: white !important;
     color: black !important;
+  }
+  .print-modal-backdrop {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  .print-modal-card {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .no-print {
     display: none !important;

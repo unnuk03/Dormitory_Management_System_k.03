@@ -1,0 +1,6 @@
+@Dormitory.Api_HostAddress = http://localhost:5193
+
+GET {{Dormitory.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

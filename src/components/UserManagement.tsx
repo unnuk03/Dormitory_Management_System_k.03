@@ -27,6 +27,7 @@ import {
   updateUserAccountRole,
 } from '../api/users';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { UserRole } from '../types/dormitory';
 
 interface CreateUserFormState {
@@ -55,11 +56,9 @@ const INITIAL_CREATE_FORM: CreateUserFormState = {
   studentId: '',
 };
 
-const PASSWORD_POLICY_HINT =
-  'Минимум 8 символов, включая хотя бы одну цифру, заглавную и строчную латинскую букву.';
-
 export const UserManagement: React.FC = () => {
   const { currentUser, activeRole, showToast } = useDormitory();
+  const { dict, translateRole, t } = useLanguage();
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,19 +105,14 @@ export const UserManagement: React.FC = () => {
         return;
       }
       if (!signal?.aborted) {
-        setLoadError(
-          extractUsersApiErrorMessage(
-            error,
-            'Не удалось загрузить список учётных записей с сервера.'
-          )
-        );
+        setLoadError(extractUsersApiErrorMessage(error, dict.users.errLoadUsers));
       }
     } finally {
       if (!signal?.aborted) {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [dict.users.errLoadUsers]);
 
   const loadAvailableStudents = useCallback(async (signal?: AbortSignal) => {
     setIsLoadingStudents(true);
@@ -135,19 +129,14 @@ export const UserManagement: React.FC = () => {
       }
       if (!signal?.aborted) {
         setAvailableStudents([]);
-        setStudentsLoadError(
-          extractUsersApiErrorMessage(
-            error,
-            'Не удалось загрузить список доступных профилей студентов из PostgreSQL.'
-          )
-        );
+        setStudentsLoadError(extractUsersApiErrorMessage(error, dict.users.errLoadStudents));
       }
     } finally {
       if (!signal?.aborted) {
         setIsLoadingStudents(false);
       }
     }
-  }, []);
+  }, [dict.users.errLoadStudents]);
 
   useEffect(() => {
     if (activeRole !== 'Администратор') return;
@@ -171,10 +160,8 @@ export const UserManagement: React.FC = () => {
     return (
       <div className="p-12 text-center text-slate-500 bg-white rounded-xl border border-slate-200">
         <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-        <h3 className="font-bold text-base text-slate-800">Доступ ограничен</h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Раздел «Управление пользователями и правами доступа» доступен только Администратору системы.
-        </p>
+        <h3 className="font-bold text-base text-slate-800">{dict.common.accessRestricted}</h3>
+        <p className="text-xs text-slate-500 mt-1">{dict.users.restrictedBody}</p>
       </div>
     );
   }
@@ -206,16 +193,16 @@ export const UserManagement: React.FC = () => {
 
   const validatePasswordPolicy = (pwd: string): string | null => {
     if (pwd.length < 8) {
-      return 'Пароль должен содержать не менее 8 символов.';
+      return dict.users.errPasswordLen;
     }
     if (!/[0-9]/.test(pwd)) {
-      return 'Пароль должен содержать хотя бы одну цифру (0–9).';
+      return dict.users.errPasswordDigit;
     }
     if (!/[A-Z]/.test(pwd)) {
-      return 'Пароль должен содержать хотя бы одну заглавную латинскую букву (A–Z).';
+      return dict.users.errPasswordUpper;
     }
     if (!/[a-z]/.test(pwd)) {
-      return 'Пароль должен содержать хотя бы одну строчную латинскую букву (a–z).';
+      return dict.users.errPasswordLower;
     }
     return null;
   };
@@ -229,19 +216,19 @@ export const UserManagement: React.FC = () => {
     const email = createForm.email.trim();
 
     if (fullName.length < 2) {
-      setCreateError('Укажите ФИО пользователя (не менее 2 символов).');
+      setCreateError(dict.users.errFullName);
       return;
     }
     if (userName.length < 2) {
-      setCreateError('Укажите логин пользователя (не менее 2 символов).');
+      setCreateError(dict.users.errUserName);
       return;
     }
     if (!/^[a-zA-Z0-9._@+-]+$/.test(userName)) {
-      setCreateError('Логин может содержать только латинские буквы, цифры и символы . _ - @ +');
+      setCreateError(dict.users.errUserNameFormat);
       return;
     }
     if (!email || !email.includes('@')) {
-      setCreateError('Укажите корректный адрес электронной почты.');
+      setCreateError(dict.users.errEmail);
       return;
     }
 
@@ -252,7 +239,7 @@ export const UserManagement: React.FC = () => {
     }
 
     if (createForm.password !== createForm.confirmPassword) {
-      setCreateError('Пароль и подтверждение пароля не совпадают.');
+      setCreateError(dict.users.errPasswordMismatch);
       return;
     }
 
@@ -280,22 +267,25 @@ export const UserManagement: React.FC = () => {
       setIsCreateModalOpen(false);
       setCreateForm(INITIAL_CREATE_FORM);
 
-      const summary = `Учётная запись «${result.user.fullName}» (${result.user.email}) создана с ролью «${result.user.uiRole ?? result.user.rawRole}».`;
+      const roleLabel = result.user.uiRole ? translateRole(result.user.uiRole) : result.user.rawRole;
+      const summary = t('users.createdToast', {
+        name: result.user.fullName,
+        email: result.user.email,
+        role: roleLabel,
+      });
       setCreationNotice({
         message: summary,
         warning: result.warning,
       });
 
       showToast(
-        result.warning ? `${summary} Профиль студента не привязан.` : summary,
+        result.warning ? `${summary}${dict.users.createdNoStudentSuffix}` : summary,
         result.warning ? 'info' : 'success'
       );
 
       await loadUsers();
     } catch (error) {
-      setCreateError(
-        extractUsersApiErrorMessage(error, 'Не удалось создать учётную запись пользователя.')
-      );
+      setCreateError(extractUsersApiErrorMessage(error, dict.users.errCreateFailed));
     } finally {
       setIsCreating(false);
     }
@@ -305,7 +295,7 @@ export const UserManagement: React.FC = () => {
     if (!targetUser || isUpdatingRole) return;
 
     if (targetUser.id === currentUser.id && selectedNewRole !== 'Администратор') {
-      setRoleUpdateError('Нельзя снять роль Администратора у собственной учётной записи.');
+      setRoleUpdateError(dict.users.selfDemotionBlocked);
       return;
     }
 
@@ -315,14 +305,16 @@ export const UserManagement: React.FC = () => {
     try {
       const updated = await updateUserAccountRole(targetUser.id, selectedNewRole);
       setTargetUser(null);
+      const roleLabel = updated.uiRole ? translateRole(updated.uiRole) : updated.rawRole;
       showToast(
-        `Роль пользователя ${updated.fullName} изменена на «${updated.uiRole ?? updated.rawRole}»`
+        t('users.roleChangedToast', {
+          name: updated.fullName,
+          role: roleLabel,
+        })
       );
       await loadUsers();
     } catch (error) {
-      setRoleUpdateError(
-        extractUsersApiErrorMessage(error, 'Не удалось изменить роль пользователя.')
-      );
+      setRoleUpdateError(extractUsersApiErrorMessage(error, dict.users.errUpdateRoleFailed));
     } finally {
       setIsUpdatingRole(false);
     }
@@ -348,11 +340,9 @@ export const UserManagement: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-blue-700" />
-            <span>Управление пользователями и правами доступа</span>
+            <span>{dict.users.title}</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Реестр учётных записей ASP.NET Core Identity в PostgreSQL, создание аккаунтов и назначение ролей
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">{dict.users.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -363,7 +353,7 @@ export const UserManagement: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Обновить</span>
+            <span>{dict.common.refresh}</span>
           </button>
 
           <button
@@ -372,7 +362,7 @@ export const UserManagement: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Создать пользователя</span>
+            <span>{dict.users.createBtn}</span>
           </button>
         </div>
       </div>
@@ -381,11 +371,8 @@ export const UserManagement: React.FC = () => {
       <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 flex items-start gap-3">
         <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
         <div>
-          <strong className="font-bold text-amber-950">Полномочия Администратора:</strong> Все изменения
-          сохраняются непосредственно в ASP.NET Core Identity (PostgreSQL). Для входа через форму
-          авторизации используется <strong>Email</strong> и заданный пароль. Каждой учётной записи
-          назначается ровно одна роль: <strong>Администратор</strong>, <strong>Комендант</strong> или{' '}
-          <strong>Студент</strong>.
+          <strong className="font-bold text-amber-950">{dict.users.infoTitle}</strong>{' '}
+          {dict.users.infoBody}
         </div>
       </div>
 
@@ -401,7 +388,7 @@ export const UserManagement: React.FC = () => {
               <div className="font-semibold">{creationNotice.message}</div>
               {creationNotice.warning && (
                 <div className="text-amber-900 bg-amber-100/80 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                  <strong>Предупреждение:</strong> {creationNotice.warning}
+                  <strong>{dict.users.warningPrefix}</strong> {creationNotice.warning}
                 </div>
               )}
             </div>
@@ -409,7 +396,7 @@ export const UserManagement: React.FC = () => {
           <button
             type="button"
             onClick={() => setCreationNotice(null)}
-            aria-label="Скрыть уведомление"
+            aria-label={dict.common.closeWindow}
             className="text-emerald-700 hover:text-emerald-950 p-1 rounded"
           >
             <X className="w-4 h-4" />
@@ -426,7 +413,7 @@ export const UserManagement: React.FC = () => {
           <div className="flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold">Ошибка загрузки пользователей с сервера</div>
+              <div className="font-semibold">{dict.users.loadErrorTitle}</div>
               <div className="text-red-700 mt-0.5">{loadError}</div>
             </div>
           </div>
@@ -436,7 +423,7 @@ export const UserManagement: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors shrink-0 self-start sm:self-auto"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Повторить</span>
+            <span>{dict.common.retry}</span>
           </button>
         </div>
       )}
@@ -447,7 +434,7 @@ export const UserManagement: React.FC = () => {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Поиск по ФИО, логину, email..."
+            placeholder={dict.users.searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
@@ -455,16 +442,16 @@ export const UserManagement: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <span className="text-xs text-slate-500 whitespace-nowrap">Роль:</span>
+          <span className="text-xs text-slate-500 whitespace-nowrap">{dict.users.roleFilterLabel}</span>
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="w-full sm:w-48 py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none bg-white font-medium"
           >
-            <option value="all">Все роли ({users.length})</option>
-            <option value="Администратор">Администраторы</option>
-            <option value="Комендант">Коменданты</option>
-            <option value="Студент">Студенты</option>
+            <option value="all">{t('users.allRoles', { count: users.length })}</option>
+            <option value="Администратор">{dict.roles.admin}</option>
+            <option value="Комендант">{dict.roles.commandant}</option>
+            <option value="Студент">{dict.roles.student}</option>
           </select>
         </div>
       </div>
@@ -474,30 +461,30 @@ export const UserManagement: React.FC = () => {
         {isLoading && users.length === 0 ? (
           <div className="p-10 flex items-center justify-center gap-2.5 text-xs text-slate-600">
             <Loader2 className="w-4 h-4 text-blue-700 animate-spin" />
-            <span>Загрузка пользователей из ASP.NET Core Identity...</span>
+            <span>{dict.users.loading}</span>
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">
-            {users.length === 0
-              ? 'Учётные записи не найдены или сервер недоступен.'
-              : 'По выбранным фильтрам пользователи не найдены.'}
+            {users.length === 0 ? dict.users.emptyServer : dict.users.emptyFilter}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-4">Пользователь</th>
-                  <th className="py-3 px-4">Логин / Email</th>
-                  <th className="py-3 px-4">Роль и статус</th>
-                  <th className="py-3 px-4">Контакты / Привязка</th>
-                  <th className="py-3 px-4 text-right">Управление правами</th>
+                  <th className="py-3 px-4">{dict.users.colUser}</th>
+                  <th className="py-3 px-4">{dict.users.colLogin}</th>
+                  <th className="py-3 px-4">{dict.users.colRole}</th>
+                  <th className="py-3 px-4">{dict.users.colContacts}</th>
+                  <th className="py-3 px-4 text-right">{dict.users.colActions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredUsers.map((user) => {
                   const isCurrent = user.id === currentUser.id;
-                  const roleDisplay = user.uiRole ?? (user.rawRole || 'Не задана');
+                  const roleDisplay = user.uiRole
+                    ? translateRole(user.uiRole)
+                    : user.rawRole || dict.common.statusNotSpecified;
 
                   return (
                     <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
@@ -512,7 +499,7 @@ export const UserManagement: React.FC = () => {
                               <span>{user.fullName}</span>
                               {isCurrent && (
                                 <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded font-semibold">
-                                  Вы
+                                  {dict.common.youBadge}
                                 </span>
                               )}
                             </div>
@@ -539,7 +526,7 @@ export const UserManagement: React.FC = () => {
                           </span>
                           {!user.isActive && (
                             <span className="text-[10px] font-semibold text-red-600">
-                              Отключён
+                              {dict.common.disabledBadge}
                             </span>
                           )}
                         </div>
@@ -550,7 +537,7 @@ export const UserManagement: React.FC = () => {
                         {user.phone ? (
                           <div className="font-mono text-[11px]">{user.phone}</div>
                         ) : (
-                          <span className="text-slate-400 italic">Телефон не указан</span>
+                          <span className="text-slate-400 italic">{dict.users.noPhone}</span>
                         )}
                         {user.office && (
                           <div className="text-[11px] text-slate-500 mt-0.5">{user.office}</div>
@@ -559,12 +546,12 @@ export const UserManagement: React.FC = () => {
                           <div className="text-[11px] mt-0.5">
                             {user.studentId ? (
                               <span className="text-emerald-700 font-medium">
-                                Профиль Student #{user.studentId}
+                                {t('users.linkedStudent', { id: user.studentId })}
                                 {user.studentFullName ? ` (${user.studentFullName})` : ''}
                               </span>
                             ) : (
                               <span className="text-amber-700">
-                                Профиль Student в PostgreSQL не привязан
+                                {dict.users.unlinkedStudent}
                               </span>
                             )}
                           </div>
@@ -578,13 +565,11 @@ export const UserManagement: React.FC = () => {
                           onClick={() => {
                             setTargetUser(user);
                             setRoleUpdateError(null);
-                            setSelectedNewRole(
-                              user.uiRole ?? 'Комендант'
-                            );
+                            setSelectedNewRole(user.uiRole ?? 'Комендант');
                           }}
                           className="px-3 py-1.5 min-h-[36px] rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-xs font-semibold transition-colors border border-slate-200 whitespace-nowrap"
                         >
-                          Изменить роль
+                          {dict.users.changeRoleBtn}
                         </button>
                       </td>
                     </tr>
@@ -603,13 +588,13 @@ export const UserManagement: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-blue-700" />
-                <span>Создание нового пользователя</span>
+                <span>{dict.users.createModalTitle}</span>
               </h3>
               <button
                 type="button"
                 disabled={isCreating}
                 onClick={closeCreateModal}
-                aria-label="Закрыть окно"
+                aria-label={dict.common.closeWindow}
                 className="text-slate-400 hover:text-slate-700 p-1 rounded"
               >
                 <X className="w-5 h-5" />
@@ -630,7 +615,7 @@ export const UserManagement: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
                   <label htmlFor="create-fullName" className="block font-semibold text-slate-700 mb-1">
-                    ФИО <span className="text-red-500">*</span>
+                    {dict.users.fieldFullName} <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="create-fullName"
@@ -639,14 +624,14 @@ export const UserManagement: React.FC = () => {
                     disabled={isCreating}
                     value={createForm.fullName}
                     onChange={(e) => setCreateForm((prev) => ({ ...prev, fullName: e.target.value }))}
-                    placeholder="Например: Соколова Анна Васильевна"
+                    placeholder="Соколова Анна Васильевна"
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="create-userName" className="block font-semibold text-slate-700 mb-1">
-                    Логин (латиница) <span className="text-red-500">*</span>
+                    {dict.users.fieldUserName} <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="create-userName"
@@ -662,7 +647,7 @@ export const UserManagement: React.FC = () => {
 
                 <div>
                   <label htmlFor="create-email" className="block font-semibold text-slate-700 mb-1">
-                    Email (для входа) <span className="text-red-500">*</span>
+                    {dict.users.fieldEmail} <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="create-email"
@@ -678,7 +663,7 @@ export const UserManagement: React.FC = () => {
 
                 <div>
                   <label htmlFor="create-password" className="block font-semibold text-slate-700 mb-1">
-                    Пароль <span className="text-red-500">*</span>
+                    {dict.users.fieldPassword} <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -688,13 +673,13 @@ export const UserManagement: React.FC = () => {
                       disabled={isCreating}
                       value={createForm.password}
                       onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
-                      placeholder="Надёжный пароль"
+                      placeholder={dict.users.fieldPasswordPlaceholder}
                       className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCreatePassword((prev) => !prev)}
-                      aria-label={showCreatePassword ? 'Скрыть пароль' : 'Показать пароль'}
+                      aria-label={showCreatePassword ? dict.login.hidePassword : dict.login.showPassword}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
                     >
                       {showCreatePassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -704,7 +689,7 @@ export const UserManagement: React.FC = () => {
 
                 <div>
                   <label htmlFor="create-confirmPassword" className="block font-semibold text-slate-700 mb-1">
-                    Подтверждение пароля <span className="text-red-500">*</span>
+                    {dict.users.fieldConfirmPassword} <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="create-confirmPassword"
@@ -715,18 +700,18 @@ export const UserManagement: React.FC = () => {
                     onChange={(e) =>
                       setCreateForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
                     }
-                    placeholder="Повторите пароль"
+                    placeholder={dict.users.fieldConfirmPlaceholder}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-2 text-[11px] text-slate-500 -mt-1">
-                  {PASSWORD_POLICY_HINT}
+                  {dict.users.passwordHint}
                 </div>
 
                 <div>
                   <label htmlFor="create-role" className="block font-semibold text-slate-700 mb-1">
-                    Системная роль <span className="text-red-500">*</span>
+                    {dict.users.fieldRole} <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="create-role"
@@ -741,15 +726,15 @@ export const UserManagement: React.FC = () => {
                     }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none bg-white font-medium"
                   >
-                    <option value="Комендант">Комендант</option>
-                    <option value="Студент">Студент</option>
-                    <option value="Администратор">Администратор</option>
+                    <option value="Комендант">{dict.roles.commandant}</option>
+                    <option value="Студент">{dict.roles.student}</option>
+                    <option value="Администратор">{dict.roles.admin}</option>
                   </select>
                 </div>
 
                 <div>
                   <label htmlFor="create-phone" className="block font-semibold text-slate-700 mb-1">
-                    Телефон
+                    {dict.users.fieldPhone}
                   </label>
                   <input
                     id="create-phone"
@@ -766,7 +751,7 @@ export const UserManagement: React.FC = () => {
                   <>
                     <div>
                       <label htmlFor="create-office" className="block font-semibold text-slate-700 mb-1">
-                        Кабинет / расположение
+                        {dict.users.fieldOffice}
                       </label>
                       <input
                         id="create-office"
@@ -774,14 +759,14 @@ export const UserManagement: React.FC = () => {
                         disabled={isCreating}
                         value={createForm.office}
                         onChange={(e) => setCreateForm((prev) => ({ ...prev, office: e.target.value }))}
-                        placeholder="Кабинет коменданта (1 этаж)"
+                        placeholder="101"
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none"
                       />
                     </div>
 
                     <div>
                       <label htmlFor="create-officeHours" className="block font-semibold text-slate-700 mb-1">
-                        Часы приёма
+                        {dict.users.fieldOfficeHours}
                       </label>
                       <input
                         id="create-officeHours"
@@ -791,7 +776,7 @@ export const UserManagement: React.FC = () => {
                         onChange={(e) =>
                           setCreateForm((prev) => ({ ...prev, officeHours: e.target.value }))
                         }
-                        placeholder="Пн–Сб: 09:00 – 18:00"
+                        placeholder="09:00 – 18:00"
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none"
                       />
                     </div>
@@ -801,13 +786,13 @@ export const UserManagement: React.FC = () => {
                 {createForm.role === 'Студент' && (
                   <div className="sm:col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <label htmlFor="create-studentId" className="block font-semibold text-slate-800">
-                      Привязка к профилю студента (PostgreSQL)
+                      {dict.users.fieldStudentLink}
                     </label>
 
                     {isLoadingStudents ? (
                       <div className="flex items-center gap-2 text-slate-500 py-1">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Проверка свободных записей Student на сервере...</span>
+                        <span>{dict.users.checkingStudents}</span>
                       </div>
                     ) : studentsLoadError ? (
                       <div className="text-amber-800">{studentsLoadError}</div>
@@ -821,19 +806,16 @@ export const UserManagement: React.FC = () => {
                         }
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-blue-600 outline-none bg-white"
                       >
-                        <option value="">Без привязки к профилю (studentId = null)</option>
+                        <option value="">{dict.users.noStudentLinkOption}</option>
                         {availableStudents.map((st) => (
                           <option key={st.id} value={st.id}>
-                            #{st.id} — {st.fullName} ({st.course} курс, {st.status})
+                            #{st.id} — {st.fullName} ({st.course} {dict.common.courseFull}, {st.status})
                           </option>
                         ))}
                       </select>
                     ) : (
                       <div className="text-[11px] text-amber-800 leading-relaxed">
-                        В таблице <code className="font-mono">students</code> в PostgreSQL пока нет
-                        свободных записей. Учётная запись будет создана без{' '}
-                        <code className="font-mono">studentId</code> и с предупреждением сервера (фиктивная
-                        привязка не создаётся).
+                        {dict.users.noAvailableStudents}
                       </div>
                     )}
                   </div>
@@ -847,7 +829,7 @@ export const UserManagement: React.FC = () => {
                   onClick={closeCreateModal}
                   className="px-4 py-2 min-h-[40px] rounded-lg text-slate-700 hover:bg-slate-100 font-medium disabled:opacity-50"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="submit"
@@ -855,7 +837,7 @@ export const UserManagement: React.FC = () => {
                   className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] rounded-lg bg-blue-700 hover:bg-blue-800 disabled:bg-blue-400 text-white font-semibold shadow-sm transition-colors"
                 >
                   {isCreating && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>{isCreating ? 'Создание...' : 'Создать пользователя'}</span>
+                  <span>{isCreating ? dict.users.creating : dict.users.createBtn}</span>
                 </button>
               </div>
             </form>
@@ -870,13 +852,13 @@ export const UserManagement: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <Key className="w-4 h-4 text-blue-600" />
-                <span>Назначение прав доступа</span>
+                <span>{dict.users.roleModalTitle}</span>
               </h3>
               <button
                 type="button"
                 disabled={isUpdatingRole}
                 onClick={() => setTargetUser(null)}
-                aria-label="Закрыть окно"
+                aria-label={dict.common.closeWindow}
                 className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
@@ -901,9 +883,9 @@ export const UserManagement: React.FC = () => {
                 <div className="min-w-0">
                   <div className="font-bold text-xs text-slate-900 truncate">{targetUser.fullName}</div>
                   <div className="text-[11px] text-slate-500">
-                    Текущая роль:{' '}
+                    {dict.users.currentRole}{' '}
                     <span className="font-semibold text-slate-800">
-                      {targetUser.uiRole ?? targetUser.rawRole}
+                      {targetUser.uiRole ? translateRole(targetUser.uiRole) : targetUser.rawRole}
                     </span>
                   </div>
                 </div>
@@ -911,7 +893,7 @@ export const UserManagement: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  Выберите новую роль для пользователя:
+                  {dict.users.selectNewRole}
                 </label>
                 <div className="space-y-2">
                   {(['Комендант', 'Администратор', 'Студент'] as UserRole[]).map((r) => {
@@ -941,14 +923,11 @@ export const UserManagement: React.FC = () => {
                           className="mt-0.5 text-blue-600 focus:ring-blue-500"
                         />
                         <div>
-                          <div className="font-bold text-slate-900">{r}</div>
+                          <div className="font-bold text-slate-900">{translateRole(r)}</div>
                           <div className="text-[11px] text-slate-500 mt-0.5">
-                            {r === 'Комендант' &&
-                              'Оперативное расселение, 2D-карта комнат, приём оплат и заявок на ремонт.'}
-                            {r === 'Администратор' &&
-                              'Глобальный контроль: управление учётными записями, ролями и настройками системы.'}
-                            {r === 'Студент' &&
-                              'Личный кабинет жильца: пропуск, комната, заявки и квитанции.'}
+                            {r === 'Комендант' && dict.users.roleDescCommandant}
+                            {r === 'Администратор' && dict.users.roleDescAdmin}
+                            {r === 'Студент' && dict.users.roleDescStudent}
                           </div>
                         </div>
                       </label>
@@ -959,7 +938,7 @@ export const UserManagement: React.FC = () => {
 
               {targetUser.id === currentUser.id && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Нельзя снять роль Администратора у собственной активной учётной записи.
+                  {dict.users.selfDemotionBlocked}
                 </div>
               )}
 
@@ -970,7 +949,7 @@ export const UserManagement: React.FC = () => {
                   onClick={() => setTargetUser(null)}
                   className="px-4 py-2 min-h-[40px] rounded-lg text-slate-700 hover:bg-slate-100 font-medium disabled:opacity-50"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -979,7 +958,7 @@ export const UserManagement: React.FC = () => {
                   className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] rounded-lg bg-blue-700 hover:bg-blue-800 disabled:bg-blue-400 text-white font-semibold shadow-sm transition-colors"
                 >
                   {isUpdatingRole && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>{isUpdatingRole ? 'Сохранение...' : 'Применить права'}</span>
+                  <span>{isUpdatingRole ? dict.common.saving : dict.users.applyRoleBtn}</span>
                 </button>
               </div>
             </div>

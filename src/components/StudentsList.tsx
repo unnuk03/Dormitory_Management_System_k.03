@@ -18,6 +18,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { useDormitory, isGenderCompatibleWithRoom, getRoomOccupantsCount } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Student, StudentStatus } from '../types/dormitory';
 import { Pagination } from './Pagination';
 import { CertificateModal, StudentsRegistryReportModal } from './PrintableForms';
@@ -38,6 +39,13 @@ export const StudentsList: React.FC = () => {
     commandantUser,
     showToast
   } = useDormitory();
+  const {
+    dict,
+    t,
+    translateStudentStatus,
+    translateGender,
+    translateRoomGender,
+  } = useLanguage();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [facultyFilter, setFacultyFilter] = useState('all');
@@ -173,13 +181,13 @@ export const StudentsList: React.FC = () => {
   const handleSaveStudent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName.trim() || !formData.passportData.trim()) {
-      showToast('Пожалуйста, заполните ФИО и паспортные данные', 'error');
+      showToast(dict.students.validationRequired, 'error');
       return;
     }
 
     const normalizedRoomId = formData.status === 'Проживает' ? formData.roomId : null;
     if (formData.status === 'Проживает' && !normalizedRoomId) {
-      showToast('Нельзя сохранить статус «Проживает» без назначения комнаты', 'error');
+      showToast(dict.students.validationRoomRequired, 'error');
       return;
     }
 
@@ -214,7 +222,7 @@ export const StudentsList: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    const headers = ['ID', 'ФИО', 'Факультет', 'Курс', 'Паспорт', 'Контакты', 'Комната', 'Статус', 'Дата заселения'];
+    const headers = [...dict.students.csvHeaders];
     const rows = filteredStudents.map(s => {
       const room = rooms.find(r => r.id === s.roomId);
       return [
@@ -225,7 +233,7 @@ export const StudentsList: React.FC = () => {
         `"${s.passportData}"`,
         `"${s.contacts}"`,
         `"${room ? `${room.roomNumber} (${room.block})` : '—'}"`,
-        `"${s.status}"`,
+        `"${translateStudentStatus(s.status)}"`,
         `"${s.settlementDate || '—'}"`,
       ];
     });
@@ -255,9 +263,9 @@ export const StudentsList: React.FC = () => {
   });
 
   const filterSummaryText = [
-    facultyFilter !== 'all' ? facultyFilter : 'Все факультеты',
-    courseFilter !== 'all' ? `${courseFilter} курс` : 'Все курсы',
-    statusFilter !== 'all' ? statusFilter : 'Все статусы',
+    facultyFilter !== 'all' ? facultyFilter : dict.students.filterAllFaculties,
+    courseFilter !== 'all' ? t('common.courseFull', { n: courseFilter }) : dict.students.filterAllCourses,
+    statusFilter !== 'all' ? translateStudentStatus(statusFilter as StudentStatus) : dict.students.filterAllStatuses,
   ].join(' · ');
 
   return (
@@ -266,9 +274,13 @@ export const StudentsList: React.FC = () => {
       {/* Top Header & Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Реестр студентов общежития</h2>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">{dict.students.title}</h2>
           <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
-            Всего в базе: {students.length} чел. · Проживает: {students.filter(s => s.status === 'Проживает').length} · В очереди: {students.filter(s => s.status === 'Ожидает заселения').length}
+            {t('students.subtitle', {
+              total: students.length,
+              living: students.filter(s => s.status === 'Проживает').length,
+              pending: students.filter(s => s.status === 'Ожидает заселения').length,
+            })}
           </p>
         </div>
 
@@ -279,7 +291,7 @@ export const StudentsList: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <Printer className="w-4 h-4 text-slate-500" />
-              <span>Печать ведомости</span>
+              <span>{dict.students.printRegistry}</span>
             </button>
 
             <button
@@ -287,7 +299,7 @@ export const StudentsList: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <Download className="w-4 h-4 text-slate-500" />
-              <span>Экспорт CSV</span>
+              <span>{dict.students.exportCsv}</span>
             </button>
 
             <button
@@ -295,7 +307,7 @@ export const StudentsList: React.FC = () => {
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Добавить студента</span>
+              <span>{dict.students.addStudent}</span>
             </button>
           </div>
         )}
@@ -309,7 +321,7 @@ export const StudentsList: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Поиск по ФИО, комнате, паспорту..."
+              placeholder={dict.students.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
@@ -322,7 +334,7 @@ export const StudentsList: React.FC = () => {
               onChange={(e) => setFacultyFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none text-slate-700 bg-white"
             >
-              <option value="all">Все факультеты</option>
+              <option value="all">{dict.students.allFaculties}</option>
               {facultiesList.map(f => (
                 <option key={f} value={f}>{f}</option>
               ))}
@@ -335,11 +347,11 @@ export const StudentsList: React.FC = () => {
               onChange={(e) => setCourseFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none text-slate-700 bg-white"
             >
-              <option value="all">Все курсы</option>
-              <option value="1">1 курс</option>
-              <option value="2">2 курс</option>
-              <option value="3">3 курс</option>
-              <option value="4">4 курс</option>
+              <option value="all">{dict.students.allCourses}</option>
+              <option value="1">{t('common.courseFull', { n: 1 })}</option>
+              <option value="2">{t('common.courseFull', { n: 2 })}</option>
+              <option value="3">{t('common.courseFull', { n: 3 })}</option>
+              <option value="4">{t('common.courseFull', { n: 4 })}</option>
             </select>
           </div>
 
@@ -349,16 +361,16 @@ export const StudentsList: React.FC = () => {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none text-slate-700 bg-white"
             >
-              <option value="all">Любой статус</option>
-              <option value="Проживает">Проживает</option>
-              <option value="Ожидает заселения">Ожидает заселения</option>
-              <option value="Выселен">Выселен</option>
+              <option value="all">{dict.students.anyStatus}</option>
+              <option value="Проживает">{dict.statuses.studentLiving}</option>
+              <option value="Ожидает заселения">{dict.statuses.studentPending}</option>
+              <option value="Выселен">{dict.statuses.studentEvicted}</option>
             </select>
 
             {hasActiveFilters && (
               <button
                 onClick={resetFilters}
-                title="Сбросить фильтры"
+                title={dict.common.resetFilters}
                 className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -381,7 +393,7 @@ export const StudentsList: React.FC = () => {
                     onClick={() => toggleSort('fullName')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Студент</span>
+                    <span>{dict.students.colStudent}</span>
                     <ArrowUpDown className={`w-3 h-3 ${sortField === 'fullName' ? 'text-blue-700' : 'text-slate-400'}`} />
                   </button>
                 </th>
@@ -391,7 +403,7 @@ export const StudentsList: React.FC = () => {
                     onClick={() => toggleSort('course')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Факультет / Курс</span>
+                    <span>{dict.students.colFacultyCourse}</span>
                     <ArrowUpDown className={`w-3 h-3 ${sortField === 'course' ? 'text-blue-700' : 'text-slate-400'}`} />
                   </button>
                 </th>
@@ -401,36 +413,36 @@ export const StudentsList: React.FC = () => {
                     onClick={() => toggleSort('room')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Комната</span>
+                    <span>{dict.students.colRoom}</span>
                     <ArrowUpDown className={`w-3 h-3 ${sortField === 'room' ? 'text-blue-700' : 'text-slate-400'}`} />
                   </button>
                 </th>
-                {activeRole !== 'Студент' && <th className="py-3 px-4 uppercase tracking-wider">Паспорт</th>}
-                <th className="py-3 px-4 uppercase tracking-wider">Контакты</th>
+                {activeRole !== 'Студент' && <th className="py-3 px-4 uppercase tracking-wider">{dict.students.colPassport}</th>}
+                <th className="py-3 px-4 uppercase tracking-wider">{dict.students.colContacts}</th>
                 <th className="py-3 px-4">
                   <button
                     type="button"
                     onClick={() => toggleSort('status')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Статус</span>
+                    <span>{dict.students.colStatus}</span>
                     <ArrowUpDown className={`w-3 h-3 ${sortField === 'status' ? 'text-blue-700' : 'text-slate-400'}`} />
                   </button>
                 </th>
-                {activeRole !== 'Студент' && <th className="py-3 px-4 text-right uppercase tracking-wider">Действия</th>}
+                {activeRole !== 'Студент' && <th className="py-3 px-4 text-right uppercase tracking-wider">{dict.students.colActions}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedStudents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <div>Студентов по заданным параметрам не найдено.</div>
+                    <div>{dict.students.empty}</div>
                     {hasActiveFilters && (
                       <button
                         onClick={resetFilters}
                         className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs"
                       >
-                        Сбросить фильтры
+                        {dict.common.resetFilters}
                       </button>
                     )}
                   </td>
@@ -454,26 +466,26 @@ export const StudentsList: React.FC = () => {
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900">{student.fullName}</div>
-                            <div className="text-[11px] text-slate-400">ID {student.id} · {student.gender}</div>
+                            <div className="text-[11px] text-slate-400">ID {student.id} · {translateGender(student.gender)}</div>
                           </div>
                         </div>
                       </td>
 
                       <td className="py-2.5 px-4">
                         <div className="font-medium text-slate-800">{student.faculty}</div>
-                        <div className="text-[11px] text-slate-500 font-mono tabular-nums">{student.course} курс</div>
+                        <div className="text-[11px] text-slate-500 font-mono tabular-nums">{t('common.courseFull', { n: student.course })}</div>
                       </td>
 
                       <td className="py-2.5 px-4">
                         {room ? (
                           <div>
                             <span className="font-mono font-bold text-blue-700">
-                              № {room.roomNumber}
+                              {t('common.roomPrefix', { number: room.roomNumber })}
                             </span>
-                            <div className="text-[11px] text-slate-500">{room.block} · {room.floor} эт.</div>
+                            <div className="text-[11px] text-slate-500">{room.block} · {t('common.floorShort', { n: room.floor })}</div>
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">Не назначена</span>
+                          <span className="text-slate-400 italic">{dict.common.notAssignedFemale}</span>
                         )}
                       </td>
 
@@ -490,7 +502,7 @@ export const StudentsList: React.FC = () => {
                         </div>
                         {student.settlementDate && (
                           <div className="text-[10px] text-slate-400 mt-0.5 font-mono tabular-nums">
-                            с {student.settlementDate}
+                            {t('students.sinceDate', { date: student.settlementDate })}
                           </div>
                         )}
                       </td>
@@ -503,7 +515,7 @@ export const StudentsList: React.FC = () => {
                               ? 'bg-amber-50 text-amber-700 border border-amber-200'
                               : 'bg-slate-100 text-slate-600 border border-slate-200'
                         }`}>
-                          {student.status}
+                          {translateStudentStatus(student.status)}
                         </span>
                       </td>
 
@@ -513,11 +525,11 @@ export const StudentsList: React.FC = () => {
                             {student.status === 'Проживает' && (
                               <button
                                 onClick={() => setCertificateStudent(student)}
-                                title="Сформировать справку о проживании"
+                                title={dict.students.certTitle}
                                 className="flex items-center gap-1 px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded font-semibold text-[11px] transition-colors whitespace-nowrap"
                               >
                                 <FileCheck2 className="w-3 h-3" />
-                                <span>Справка</span>
+                                <span>{dict.students.certBtn}</span>
                               </button>
                             )}
 
@@ -529,20 +541,20 @@ export const StudentsList: React.FC = () => {
                                 }}
                                 className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded font-semibold text-[11px] transition-colors whitespace-nowrap"
                               >
-                                Заселить
+                                {dict.students.settleBtn}
                               </button>
                             ) : (
                               <button
                                 onClick={() => setConfirmAction({ type: 'evict', student })}
                                 className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded font-medium text-[11px] transition-colors whitespace-nowrap"
                               >
-                                Выселить
+                                {dict.students.evictBtn}
                               </button>
                             )}
 
                             <button
                               onClick={() => handleOpenEdit(student)}
-                              title="Редактировать"
+                              title={dict.common.edit}
                               className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded transition-colors"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -550,7 +562,7 @@ export const StudentsList: React.FC = () => {
 
                             <button
                               onClick={() => setConfirmAction({ type: 'delete', student })}
-                              title="Удалить"
+                              title={dict.common.delete}
                               className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-slate-100 rounded transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -583,7 +595,7 @@ export const StudentsList: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
-                {editingStudent ? 'Редактирование данных студента' : 'Регистрация студента в общежитии'}
+                {editingStudent ? dict.students.modalEditTitle : dict.students.modalAddTitle}
               </h3>
               <button 
                 onClick={() => {
@@ -598,11 +610,11 @@ export const StudentsList: React.FC = () => {
 
             <form onSubmit={handleSaveStudent} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">ФИО студента *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldFullName}</label>
                 <input
                   type="text"
                   required
-                  placeholder="Фамилия Имя Отчество"
+                  placeholder={dict.students.fieldFullNamePlaceholder}
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none"
@@ -611,7 +623,7 @@ export const StudentsList: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Факультет</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldFaculty}</label>
                   <select
                     value={formData.faculty}
                     onChange={(e) => setFormData({ ...formData, faculty: e.target.value })}
@@ -624,27 +636,27 @@ export const StudentsList: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Курс</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldCourse}</label>
                   <select
                     value={formData.course}
                     onChange={(e) => setFormData({ ...formData, course: Number(e.target.value) })}
                     className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                   >
-                    <option value={1}>1 курс</option>
-                    <option value={2}>2 курс</option>
-                    <option value={3}>3 курс</option>
-                    <option value={4}>4 курс</option>
+                    <option value={1}>{t('common.courseFull', { n: 1 })}</option>
+                    <option value={2}>{t('common.courseFull', { n: 2 })}</option>
+                    <option value={3}>{t('common.courseFull', { n: 3 })}</option>
+                    <option value={4}>{t('common.courseFull', { n: 4 })}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Паспортные данные *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldPassport}</label>
                   <input
                     type="text"
                     required
-                    placeholder="Серия и номер (4518 123456)"
+                    placeholder={dict.students.fieldPassportPlaceholder}
                     value={formData.passportData}
                     onChange={(e) => setFormData({ ...formData, passportData: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none font-mono"
@@ -652,7 +664,7 @@ export const StudentsList: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Телефон / Контакт</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldContacts}</label>
                   <input
                     type="text"
                     placeholder="+992 (9X) XXX-XX-XX"
@@ -665,7 +677,7 @@ export const StudentsList: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Пол</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldGender}</label>
                   <select
                     value={formData.gender}
                     onChange={(e) => {
@@ -683,13 +695,13 @@ export const StudentsList: React.FC = () => {
                     }}
                     className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                   >
-                    <option value="мужской">Мужской</option>
-                    <option value="женский">Женский</option>
+                    <option value="мужской">{dict.genders.maleCap}</option>
+                    <option value="женский">{dict.genders.femaleCap}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Статус заселения</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldStatus}</label>
                   <select
                     value={formData.status}
                     onChange={(e) => {
@@ -702,19 +714,19 @@ export const StudentsList: React.FC = () => {
                     }}
                     className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                   >
-                    <option value="Ожидает заселения">Ожидает заселения</option>
-                    <option value="Проживает">Проживает</option>
-                    <option value="Выселен">Выселен</option>
+                    <option value="Ожидает заселения">{dict.statuses.studentPending}</option>
+                    <option value="Проживает">{dict.statuses.studentLiving}</option>
+                    <option value="Выселен">{dict.statuses.studentEvicted}</option>
                   </select>
                 </div>
               </div>
 
               {formData.status === 'Проживает' && (
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Комната проживания *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">{dict.students.fieldRoom}</label>
                   {eligibleRoomsForForm.length === 0 ? (
                     <div className="p-2.5 bg-red-50 text-red-800 rounded-lg border border-red-200">
-                      Нет подходящих комнат со свободными местами ({formData.gender === 'мужской' ? 'мужских или общих' : 'женских или общих'}).
+                      {formData.gender === 'мужской' ? dict.students.noEligibleRoomsMale : dict.students.noEligibleRoomsFemale}
                     </div>
                   ) : (
                     <select
@@ -722,13 +734,13 @@ export const StudentsList: React.FC = () => {
                       onChange={(e) => setFormData({ ...formData, roomId: e.target.value ? Number(e.target.value) : null })}
                       className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                     >
-                      <option value="">-- Выберите комнату --</option>
+                      <option value="">{dict.students.selectRoomPlaceholder}</option>
                       {eligibleRoomsForForm.map(r => {
                         const occ = getRoomOccupantsCount(r.id, students, editingStudent?.id);
                         const free = Math.max(0, r.capacity - occ);
                         return (
                           <option key={r.id} value={r.id}>
-                            № {r.roomNumber} ({r.block}, {r.floor} эт. · {r.genderPreference === 'любой' ? 'общая' : r.genderPreference === 'мужской' ? 'мужская' : 'женская'}) — своб. {free} из {r.capacity}
+                            {t('common.roomPrefix', { number: r.roomNumber })} ({r.block}, {t('common.floorShort', { n: r.floor })} · {translateRoomGender(r.genderPreference)}) — {t('students.roomFreeOption', { free, capacity: r.capacity })}
                           </option>
                         );
                       })}
@@ -746,13 +758,13 @@ export const StudentsList: React.FC = () => {
                   }}
                   className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold shadow-xs transition-colors"
                 >
-                  Сохранить
+                  {dict.common.save}
                 </button>
               </div>
             </form>
@@ -766,7 +778,7 @@ export const StudentsList: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
-                Заселение: {settleStudentTarget.fullName}
+                {t('students.settleModalTitle', { name: settleStudentTarget.fullName })}
               </h3>
               <button onClick={() => setSettleStudentTarget(null)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -776,11 +788,11 @@ export const StudentsList: React.FC = () => {
             <div className="mt-4 space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Выберите свободную комнату:
+                  {dict.students.settleSelectLabel}
                 </label>
                 {roomsForSettle.length === 0 ? (
                   <div className="p-3 bg-red-50 text-red-800 rounded-lg border border-red-200">
-                    Нет подходящих комнат со свободными местами ({settleStudentTarget.gender === 'мужской' ? 'мужских или общих' : 'женских или общих'}).
+                    {settleStudentTarget.gender === 'мужской' ? dict.students.noEligibleRoomsMale : dict.students.noEligibleRoomsFemale}
                   </div>
                 ) : (
                   <select
@@ -788,12 +800,12 @@ export const StudentsList: React.FC = () => {
                     onChange={(e) => setSelectedRoomId(e.target.value ? Number(e.target.value) : '')}
                     className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
                   >
-                    <option value="">-- Выберите комнату --</option>
+                    <option value="">{dict.students.selectRoomPlaceholder}</option>
                     {roomsForSettle.map(r => {
                       const free = Math.max(0, r.capacity - getRoomOccupantsCount(r.id, students, settleStudentTarget.id));
                       return (
                         <option key={r.id} value={r.id}>
-                          № {r.roomNumber} ({r.block}, {r.floor} этаж · {r.genderPreference === 'любой' ? 'общая' : r.genderPreference === 'мужской' ? 'мужская' : 'женская'}) — свободно {free} из {r.capacity} мест
+                          {t('common.roomPrefix', { number: r.roomNumber })} ({r.block}, {t('common.floorFull', { n: r.floor })} · {translateRoomGender(r.genderPreference)}) — {t('students.roomFreeOption', { free, capacity: r.capacity })}
                         </option>
                       );
                     })}
@@ -802,9 +814,9 @@ export const StudentsList: React.FC = () => {
               </div>
 
               <div className="p-3 bg-slate-50 rounded-lg text-slate-600 space-y-1">
-                <div>Факультет: <strong>{settleStudentTarget.faculty}</strong></div>
-                <div>Курс: <strong>{settleStudentTarget.course} курс</strong></div>
-                <div>Дата заселения: <strong className="font-mono">{new Date().toISOString().split('T')[0]}</strong></div>
+                <div>{dict.students.fieldFaculty}: <strong>{settleStudentTarget.faculty}</strong></div>
+                <div>{dict.students.fieldCourse}: <strong>{t('common.courseFull', { n: settleStudentTarget.course })}</strong></div>
+                <div>{dict.students.settleDateLabel} <strong className="font-mono">{new Date().toISOString().split('T')[0]}</strong></div>
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -813,7 +825,7 @@ export const StudentsList: React.FC = () => {
                   onClick={() => setSettleStudentTarget(null)}
                   className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -821,7 +833,7 @@ export const StudentsList: React.FC = () => {
                   disabled={!selectedRoomId}
                   className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs transition-colors disabled:opacity-50"
                 >
-                  Заселить студента
+                  {dict.students.settleSubmit}
                 </button>
               </div>
             </div>
@@ -834,7 +846,7 @@ export const StudentsList: React.FC = () => {
         <CertificateModal
           student={certificateStudent}
           room={rooms.find(r => r.id === certificateStudent.roomId)}
-          commandantName={commandantUser?.fullName || 'Соколова А.В.'}
+          commandantName={commandantUser?.fullName || dict.common.commandantShort}
           onClose={() => setCertificateStudent(null)}
         />
       )}
@@ -854,12 +866,12 @@ export const StudentsList: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6">
             <h3 className="font-bold text-sm text-slate-900">
-              {confirmAction.type === 'evict' ? 'Подтверждение выселения' : 'Удаление записи студента'}
+              {confirmAction.type === 'evict' ? dict.students.confirmEvictTitle : dict.students.confirmDeleteTitle}
             </h3>
             <p className="text-xs text-slate-600 mt-2 leading-relaxed">
               {confirmAction.type === 'evict'
-                ? `Выселить студента ${confirmAction.student.fullName} и освободить койко-место в комнате?`
-                : `Удалить карточку студента ${confirmAction.student.fullName} из реестра общежития?`}
+                ? t('students.confirmEvictBody', { name: confirmAction.student.fullName })
+                : t('students.confirmDeleteBody', { name: confirmAction.student.fullName })}
             </p>
             <div className="flex justify-end gap-2 mt-5">
               <button
@@ -867,7 +879,7 @@ export const StudentsList: React.FC = () => {
                 onClick={() => setConfirmAction(null)}
                 className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
-                Отмена
+                {dict.common.cancel}
               </button>
               <button
                 type="button"
@@ -881,7 +893,7 @@ export const StudentsList: React.FC = () => {
                 }}
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white"
               >
-                {confirmAction.type === 'evict' ? 'Выселить' : 'Удалить'}
+                {confirmAction.type === 'evict' ? dict.students.evictBtn : dict.common.delete}
               </button>
             </div>
           </div>

@@ -163,7 +163,7 @@ interface DormitoryContextType {
     status: ServiceRequest['status'],
     assignedUser?: string,
     resolutionNote?: string
-  ) => void;
+  ) => boolean;
 
   // Billing Actions
   addPayment: (payment: Omit<Payment, 'id' | 'receiptNumber'>) => Payment | null;
@@ -713,6 +713,135 @@ export interface StudentRoomValidationResult {
   normalizedRoomId: number | null;
 }
 
+export interface StudentPayloadValidationResult {
+  valid: boolean;
+  error?: string;
+  normalized?: {
+    fullName: string;
+    faculty: string;
+    course: number;
+    passportData: string;
+    contacts: string;
+  };
+}
+
+export const normalizePassportKey = (passport: string): string =>
+  passport.trim().replace(/\s+/g, '').toLowerCase();
+
+export const validateStudentPayload = (
+  studentData: Pick<Student, 'fullName' | 'faculty' | 'course' | 'passportData' | 'contacts' | 'status' | 'gender'>,
+  existingStudents: Student[],
+  excludeStudentId?: number
+): StudentPayloadValidationResult => {
+  const fullName = typeof studentData.fullName === 'string' ? studentData.fullName.trim() : '';
+  if (fullName.length < 2 || fullName.length > 200) {
+    return { valid: false, error: 'ФИО студента должно содержать от 2 до 200 символов' };
+  }
+
+  const faculty = typeof studentData.faculty === 'string' ? studentData.faculty.trim() : '';
+  if (!faculty || faculty.length > 150) {
+    return { valid: false, error: 'Укажите корректный факультет студента' };
+  }
+
+  if (
+    typeof studentData.course !== 'number' ||
+    !Number.isInteger(studentData.course) ||
+    studentData.course < 1 ||
+    studentData.course > 6
+  ) {
+    return { valid: false, error: 'Курс обучения должен быть целым числом от 1 до 6' };
+  }
+
+  const passportData = typeof studentData.passportData === 'string' ? studentData.passportData.trim() : '';
+  if (passportData.length < 4 || passportData.length > 40) {
+    return { valid: false, error: 'Паспортные данные должны содержать от 4 до 40 символов' };
+  }
+
+  const normalizedPassport = normalizePassportKey(passportData);
+  const duplicateStudent = existingStudents.find(
+    s => s.id !== excludeStudentId && normalizePassportKey(s.passportData) === normalizedPassport
+  );
+  if (duplicateStudent) {
+    return {
+      valid: false,
+      error: `Студент с такими паспортными данными уже зарегистрирован (${duplicateStudent.fullName})`,
+    };
+  }
+
+  const contacts = typeof studentData.contacts === 'string' ? studentData.contacts.trim() : '';
+  if (contacts.length > 100) {
+    return { valid: false, error: 'Контактные данные не должны превышать 100 символов' };
+  }
+
+  if (!VALID_GENDERS.has(studentData.gender)) {
+    return { valid: false, error: 'Указан некорректный пол студента' };
+  }
+
+  if (!VALID_STUDENT_STATUSES.has(studentData.status)) {
+    return { valid: false, error: 'Указан некорректный статус проживания студента' };
+  }
+
+  return {
+    valid: true,
+    normalized: { fullName, faculty, course: studentData.course, passportData, contacts },
+  };
+};
+
+export interface StatusTransitionValidationResult {
+  valid: boolean;
+  error?: string;
+}
+
+export const ALLOWED_REQUEST_TRANSITIONS: Record<ServiceRequest['status'], ReadonlySet<ServiceRequest['status']>> = {
+  'Новая': new Set<ServiceRequest['status']>(['Новая', 'В работе', 'Выполнена', 'Отклонена']),
+  'В работе': new Set<ServiceRequest['status']>(['В работе', 'Выполнена', 'Отклонена']),
+  'Выполнена': new Set<ServiceRequest['status']>(['Выполнена']),
+  'Отклонена': new Set<ServiceRequest['status']>(['Отклонена']),
+};
+
+export const validateRequestStatusTransition = (
+  currentStatus: ServiceRequest['status'],
+  nextStatus: ServiceRequest['status']
+): StatusTransitionValidationResult => {
+  if (!VALID_REQUEST_STATUSES.has(nextStatus)) {
+    return { valid: false, error: 'Указан некорректный статус заявки' };
+  }
+  const allowed = ALLOWED_REQUEST_TRANSITIONS[currentStatus];
+  if (!allowed || !allowed.has(nextStatus)) {
+    return {
+      valid: false,
+      error: `Недопустимый переход статуса заявки: «${currentStatus}» → «${nextStatus}»`,
+    };
+  }
+  return { valid: true };
+};
+
+export const ALLOWED_PAYMENT_TRANSITIONS: Record<Payment['status'], ReadonlySet<Payment['status']>> = {
+  'Ожидает оплаты': new Set<Payment['status']>(['Ожидает оплаты', 'Оплачено', 'Задолженность']),
+  'Задолженность': new Set<Payment['status']>(['Задолженность', 'Оплачено']),
+  'Оплачено': new Set<Payment['status']>(['Оплачено']),
+};
+
+export const validatePaymentStatusTransition = (
+  currentStatus: Payment['status'],
+  nextStatus: Payment['status']
+): StatusTransitionValidationResult => {
+  if (!VALID_PAYMENT_STATUSES.has(nextStatus)) {
+    return { valid: false, error: 'Указан некорректный статус платежа' };
+  }
+  const allowed = ALLOWED_PAYMENT_TRANSITIONS[currentStatus];
+  if (!allowed || !allowed.has(nextStatus)) {
+    return {
+      valid: false,
+      error:
+        currentStatus === 'Оплачено'
+          ? 'Нельзя изменить статус уже оплаченной квитанции'
+          : `Недопустимый переход статуса квитанции: «${currentStatus}» → «${nextStatus}»`,
+    };
+  }
+  return { valid: true };
+};
+
 export const validateStudentStatusAndRoom = (
   studentData: Pick<Student, 'status' | 'gender' | 'roomId'>,
   currentRooms: Room[],
@@ -784,15 +913,39 @@ export interface ServiceRequestValidationResult {
   room?: Room;
 }
 
+export const MAX_PAYMENT_AMOUNT_TJS = 1_000_000;
+
 export const validateServiceRequestPayload = (
-  reqData: Pick<ServiceRequest, 'studentId' | 'description'>,
+  reqData: Pick<ServiceRequest, 'studentId' | 'description'> &
+    Partial<Pick<ServiceRequest, 'requestType' | 'priority'>>,
   currentStudents: Student[],
   currentRooms: Room[]
 ): ServiceRequestValidationResult => {
-  if (!reqData.description || !reqData.description.trim()) {
+  const description = typeof reqData.description === 'string' ? reqData.description.trim() : '';
+  if (description.length < 3) {
     return {
       valid: false,
-      error: 'Невозможно создать заявку: описание проблемы не может быть пустым',
+      error: 'Невозможно создать заявку: описание проблемы должно содержать минимум 3 символа',
+    };
+  }
+  if (description.length > 2000) {
+    return {
+      valid: false,
+      error: 'Невозможно создать заявку: описание проблемы не должно превышать 2000 символов',
+    };
+  }
+
+  if (reqData.requestType !== undefined && !VALID_REQUEST_TYPES.has(reqData.requestType)) {
+    return {
+      valid: false,
+      error: 'Невозможно создать заявку: указана некорректная категория работ',
+    };
+  }
+
+  if (reqData.priority !== undefined && !VALID_REQUEST_PRIORITIES.has(reqData.priority)) {
+    return {
+      valid: false,
+      error: 'Невозможно создать заявку: указан некорректный уровень срочности',
     };
   }
 
@@ -850,10 +1003,11 @@ export const validatePaymentPayload = (
   currentStudents: Student[],
   currentRooms: Room[]
 ): PaymentValidationResult => {
-  if (typeof paymentData.period !== 'string' || paymentData.period.trim().length === 0) {
+  const normalizedPeriod = typeof paymentData.period === 'string' ? paymentData.period.trim() : '';
+  if (normalizedPeriod.length < 2 || normalizedPeriod.length > 80) {
     return {
       valid: false,
-      error: 'Невозможно создать платёж: период оплаты не может быть пустым',
+      error: 'Невозможно создать платёж: укажите период оплаты (от 2 до 80 символов)',
     };
   }
 
@@ -865,6 +1019,13 @@ export const validatePaymentPayload = (
     return {
       valid: false,
       error: 'Невозможно создать платёж: сумма должна быть положительным конечным числом',
+    };
+  }
+
+  if (paymentData.amount > MAX_PAYMENT_AMOUNT_TJS) {
+    return {
+      valid: false,
+      error: `Невозможно создать платёж: сумма не может превышать ${MAX_PAYMENT_AMOUNT_TJS.toLocaleString('ru-RU')} TJS`,
     };
   }
 
@@ -3076,6 +3237,12 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const currentRawStudents = localStudentsRef.current;
     const currentRooms = roomsRef.current;
 
+    const payloadValidation = validateStudentPayload(studentData, currentRawStudents);
+    if (!payloadValidation.valid || !payloadValidation.normalized) {
+      showToast(payloadValidation.error || 'Невозможно добавить студента: проверьте заполненные поля', 'error');
+      return null;
+    }
+
     const validation = validateStudentStatusAndRoom(studentData, currentRooms, currentStudents);
     if (!validation.valid) {
       showToast(validation.error || 'Невозможно добавить студента: некорректные параметры комнаты', 'error');
@@ -3085,6 +3252,7 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const newId = currentRawStudents.length > 0 ? Math.max(...currentRawStudents.map(s => s.id)) + 1 : 101;
     const newStudent: Student = {
       ...studentData,
+      ...payloadValidation.normalized,
       id: newId,
       roomId: validation.normalizedRoomId,
       settlementDate:
@@ -3115,6 +3283,16 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return false;
     }
 
+    const payloadValidation = validateStudentPayload(
+      updatedStudent,
+      currentRawStudents,
+      updatedStudent.id
+    );
+    if (!payloadValidation.valid || !payloadValidation.normalized) {
+      showToast(payloadValidation.error || 'Невозможно сохранить изменения: проверьте заполненные поля', 'error');
+      return false;
+    }
+
     const validation = validateStudentStatusAndRoom(
       updatedStudent,
       currentRooms,
@@ -3128,6 +3306,7 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const normalized: Student = {
       ...updatedStudent,
+      ...payloadValidation.normalized,
       roomId: validation.normalizedRoomId,
       settlementDate:
         updatedStudent.status === 'Проживает'
@@ -3609,16 +3788,35 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     status: ServiceRequest['status'],
     assignedUser?: string,
     resolutionNote?: string
-  ) => {
+  ): boolean => {
+    const existing = requestsRef.current.find(req => req.id === requestId);
+    if (!existing) {
+      showToast(`Заявка #${requestId} не найдена`, 'error');
+      return false;
+    }
+
+    const transition = validateRequestStatusTransition(existing.status, status);
+    if (!transition.valid) {
+      showToast(transition.error || 'Недопустимое изменение статуса заявки', 'error');
+      return false;
+    }
+
+    if (resolutionNote !== undefined && resolutionNote.trim().length > 1000) {
+      showToast('Комментарий к выполнению заявки не должен превышать 1000 символов', 'error');
+      return false;
+    }
+
     const nextRequests = requestsRef.current.map(req => {
       if (req.id === requestId) {
         return {
           ...req,
           status,
-          assignedUser: assignedUser !== undefined ? assignedUser : req.assignedUser,
-          resolutionNote: resolutionNote !== undefined ? resolutionNote : req.resolutionNote,
+          assignedUser: assignedUser !== undefined ? assignedUser.trim() || 'Не назначен' : req.assignedUser,
+          resolutionNote: resolutionNote !== undefined ? resolutionNote.trim() : req.resolutionNote,
           completedAt:
-            status === 'Выполнена' ? new Date().toISOString().replace('T', ' ').slice(0, 16) : req.completedAt,
+            status === 'Выполнена'
+              ? req.completedAt || new Date().toISOString().replace('T', ' ').slice(0, 16)
+              : req.completedAt,
         };
       }
       return req;
@@ -3628,6 +3826,7 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setRequests(nextRequests);
     logAction(`Статус заявки #${requestId} изменен на «${status}»`, 'requests');
     showToast(`Заявка #${requestId}: статус обновлен на «${status}»`);
+    return true;
   };
 
   // Payments
@@ -3659,6 +3858,19 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const { student, room, normalizedPeriod, normalizedAmount } = validation;
+    const duplicateBill = currentPayments.find(
+      p =>
+        p.studentId === student.id &&
+        p.period.trim().toLowerCase() === normalizedPeriod.toLowerCase()
+    );
+    if (duplicateBill) {
+      showToast(
+        `Для студента ${student.fullName} уже существует квитанция за период «${normalizedPeriod}» (${duplicateBill.receiptNumber})`,
+        'error'
+      );
+      return null;
+    }
+
     const usedIds = new Set(currentPayments.map(p => p.id));
     let newId = currentPayments.reduce((max, p) => (p.id > max ? p.id : max), 0) + 1;
     while (usedIds.has(newId)) {
@@ -3683,7 +3895,7 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     allowEntityPersist(STORAGE_KEYS.payments);
     setPayments(nextPayments);
     logAction(
-      `Зарегистрирован платеж: ${newPayment.receiptNumber} (${newPayment.studentName}, ${newPayment.amount} ₽)`,
+      `Зарегистрирован платеж: ${newPayment.receiptNumber} (${newPayment.studentName}, ${newPayment.amount} TJS)`,
       'payments'
     );
     showToast(`Квитанция ${newPayment.receiptNumber} для ${newPayment.studentName} создана`);
@@ -3712,6 +3924,17 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return false;
     }
 
+    if (existing.status === 'Оплачено' && status === 'Оплачено') {
+      showToast(`Квитанция ${existing.receiptNumber} уже оплачена`, 'error');
+      return false;
+    }
+
+    const transition = validatePaymentStatusTransition(existing.status, status);
+    if (!transition.valid) {
+      showToast(transition.error || 'Недопустимое изменение статуса квитанции', 'error');
+      return false;
+    }
+
     const resolvedMethod: Payment['paymentMethod'] | undefined =
       paymentMethod !== undefined
         ? paymentMethod
@@ -3734,13 +3957,21 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const generateMonthlyBills = (period: string, amount: number = 3500): number => {
-    if (typeof period !== 'string' || period.trim().length === 0) {
-      showToast('Невозможно начислить счета: укажите непустой период оплаты', 'error');
+    if (typeof period !== 'string' || period.trim().length < 2 || period.trim().length > 80) {
+      showToast('Невозможно начислить счета: укажите период оплаты (от 2 до 80 символов)', 'error');
       return 0;
     }
 
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
-      showToast('Невозможно начислить счета: сумма тарифа должна быть положительным числом', 'error');
+    if (
+      typeof amount !== 'number' ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > MAX_PAYMENT_AMOUNT_TJS
+    ) {
+      showToast(
+        `Невозможно начислить счета: сумма тарифа должна быть от 1 до ${MAX_PAYMENT_AMOUNT_TJS.toLocaleString('ru-RU')} TJS`,
+        'error'
+      );
       return 0;
     }
 
@@ -3807,7 +4038,7 @@ export const DormitoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     allowEntityPersist(STORAGE_KEYS.payments);
     setPayments(nextPayments);
     logAction(
-      `Массовое начисление счетов за «${normalizedPeriod}»: сформировано ${newBills.length} квитанций по ${amount} ₽`,
+      `Массовое начисление счетов за «${normalizedPeriod}»: сформировано ${newBills.length} квитанций по ${amount} TJS`,
       'payments'
     );
     showToast(`Сформировано ${newBills.length} новых счетов за «${normalizedPeriod}»`);

@@ -6,26 +6,38 @@
 import React from 'react';
 import { Printer, X, FileText, FileCheck2 } from 'lucide-react';
 import { Student, Room, Payment, DormitoryBlock } from '../types/dormitory';
+import { useLanguage } from '../i18n/LanguageContext';
+import { formatCurrencyTJS } from '../utils/currency';
 
-const formatToday = () => {
-  return new Date().toLocaleDateString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+const formatToday = (language: 'ru' | 'tj') => {
+  try {
+    return new Date().toLocaleDateString(language === 'tj' ? 'tg-TJ' : 'ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  } catch {
+    return new Date().toLocaleDateString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
 };
 
 // =========================================================================
-// 1. СПРАВКА О ПРОЖИВАНИИ В ОБЩЕЖИТИИ (для студента и коменданта)
+// 1. СПРАВКА О ПРОЖИВАНИИ В ОБЩЕЖИТИИ
 // =========================================================================
 export const CertificateModal: React.FC<{
   student: Student;
   room?: Room;
   commandantName?: string;
   onClose: () => void;
-}> = ({ student, room, commandantName = 'Соколова А.В.', onClose }) => {
+}> = ({ student, room, commandantName, onClose }) => {
+  const { dict, t, language, translateStudentStatus } = useLanguage();
   const handlePrint = () => window.print();
   const regNumber = `СПР-2026-${String(student.id).padStart(4, '0')}`;
+  const effectiveCommandant = commandantName || dict.common.commandantShort;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto print-modal-backdrop">
@@ -34,7 +46,7 @@ export const CertificateModal: React.FC<{
           <div className="flex items-center gap-2">
             <FileCheck2 className="w-5 h-5 text-blue-700" />
             <span className="font-bold text-sm text-slate-900">
-              Справка о проживании в студенческом общежитии
+              {dict.prints.certModalTitle}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -43,10 +55,11 @@ export const CertificateModal: React.FC<{
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <Printer className="w-4 h-4" />
-              <span>Печать / Сохранить PDF</span>
+              <span>{dict.common.printSavePdf}</span>
             </button>
             <button
               onClick={onClose}
+              aria-label={dict.common.closeWindow}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
               <X className="w-5 h-5" />
@@ -58,80 +71,82 @@ export const CertificateModal: React.FC<{
           {/* Official Header */}
           <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
             <div className="text-[11px] uppercase tracking-widest text-slate-600">
-              МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ
+              {dict.common.ministryLine}
             </div>
             <div className="text-sm font-bold text-slate-950">
-              ИНСТИТУТ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ И ТЕЛЕКОММУНИКАЦИЙ
+              {dict.common.instituteFull}
             </div>
             <div className="text-xs text-slate-600">
-              Студенческое общежитие № 1 · Управление студгородком
+              {dict.common.dormitoryCampus}
             </div>
           </div>
 
           <div className="flex justify-between items-center text-xs font-mono text-slate-600">
-            <span>Исх. № {regNumber}</span>
-            <span>от {formatToday()} г.</span>
+            <span>{t('common.roomPrefix', { number: regNumber })}</span>
+            <span>{t('common.fromDate', { date: formatToday(language) })}</span>
           </div>
 
           <div className="text-center pt-2">
             <h2 className="text-lg font-bold tracking-wider uppercase text-slate-950">
-              СПРАВКА
+              {dict.prints.certHeading}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              о подтверждении факта проживания в студенческом общежитии
+              {dict.prints.certSubheading}
             </p>
           </div>
 
           <div className="text-sm leading-relaxed text-slate-800 space-y-3 text-justify">
             <p>
-              Настоящая справка выдана студенту(ке) очной формы обучения{' '}
+              {dict.prints.certBodyPart1}{' '}
               <strong className="text-slate-950">{student.fullName}</strong>{' '}
-              (документ, удостоверяющий личность: паспорт серии и номера{' '}
-              <span className="font-mono font-semibold">{student.passportData}</span>),
-              обучающемуся(ейся) на <strong className="font-mono">{student.course}</strong> курсе
-              факультета «{student.faculty}», в том, что он(а) действительно зарегистрирован(а) и
-              постоянно проживает в студенческом общежитии № 1 института.
+              {dict.prints.certBodyPart2}{' '}
+              <span className="font-mono font-semibold">{student.passportData}</span>
+              {dict.prints.certBodyPart3} <strong className="font-mono">{student.course}</strong>{' '}
+              {dict.prints.certBodyPart4} «{student.faculty}»
+              {dict.prints.certBodyPart5}
             </p>
           </div>
 
           <div className="border border-slate-300 rounded-lg p-4 bg-slate-50/50 text-xs space-y-2">
-            <div className="flex justify-between py-1 border-b border-slate-200">
-              <span className="text-slate-600">Адрес размещения:</span>
-              <span className="font-bold text-slate-900">
-                {room ? `${room.block}, ${room.floor} этаж, комната № ${room.roomNumber}` : 'Ожидает распределения'}
+            <div className="flex justify-between py-1 border-b border-slate-200 gap-3">
+              <span className="text-slate-600">{dict.prints.certAddress}</span>
+              <span className="font-bold text-slate-900 text-right">
+                {room
+                  ? `${room.block}, ${t('common.floorFull', { n: room.floor })}, ${t('common.roomFull', { number: room.roomNumber })}`
+                  : dict.prints.certAwaiting}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200">
-              <span className="text-slate-600">Дата заселения по договору найма:</span>
+              <span className="text-slate-600">{dict.prints.certSettlementDate}</span>
               <span className="font-mono font-semibold text-slate-900">
-                {student.settlementDate || '01.09.2026'} г.
+                {student.settlementDate || '01.09.2026'} {dict.common.yearSuffix}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200">
-              <span className="text-slate-600">Текущий статус проживания:</span>
-              <span className="font-bold text-slate-900">{student.status}</span>
+              <span className="text-slate-600">{dict.prints.certStatus}</span>
+              <span className="font-bold text-slate-900">{translateStudentStatus(student.status)}</span>
             </div>
             <div className="flex justify-between py-1">
-              <span className="text-slate-600">Контактный телефон жильца:</span>
+              <span className="text-slate-600">{dict.prints.certPhone}</span>
               <span className="font-mono text-slate-900">{student.contacts}</span>
             </div>
           </div>
 
           <p className="text-xs text-slate-600 italic">
-            Справка выдана для предъявления по месту требования (в деканат факультета, органы регистрационного учета или по месту работы родителей).
+            {dict.prints.certFooterNote}
           </p>
 
           <div className="pt-8 grid grid-cols-2 gap-8 text-xs items-end">
             <div>
-              <div className="text-slate-600 mb-6">Комендант студенческого общежития № 1:</div>
+              <div className="text-slate-600 mb-6">{dict.prints.certSignTitle}</div>
               <div className="border-b border-slate-400 w-44"></div>
-              <div className="text-[11px] text-slate-500 mt-1">{commandantName} / подпись</div>
+              <div className="text-[11px] text-slate-500 mt-1">{effectiveCommandant} / {dict.common.signatureLabel}</div>
             </div>
 
             <div className="flex justify-end">
               <div className="px-4 py-2 border-2 border-blue-800 text-blue-900 rounded-lg text-center font-bold tracking-wider text-[11px] uppercase">
-                М.П. · СТУДГОРОДОК ИСУ<br />
-                <span className="text-[9px] font-mono font-normal">ДОКУМЕНТ ПОДТВЕРЖДЕН</span>
+                {dict.prints.certStampMain}<br />
+                <span className="text-[9px] font-mono font-normal">{dict.prints.certStampSub}</span>
               </div>
             </div>
           </div>
@@ -150,6 +165,7 @@ export const OccupancyReportModal: React.FC<{
   students: Student[];
   onClose: () => void;
 }> = ({ blocks, rooms, students, onClose }) => {
+  const { dict, t, language } = useLanguage();
   const handlePrint = () => window.print();
   const residentialRooms = rooms.filter(r => !r.isArchived && !r.isServiceRoom && r.floor >= 2);
 
@@ -204,7 +220,7 @@ export const OccupancyReportModal: React.FC<{
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-blue-700" />
             <span className="font-bold text-sm text-slate-900">
-              Сводный отчет по заселенности общежития
+              {dict.prints.occModalTitle}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -213,10 +229,11 @@ export const OccupancyReportModal: React.FC<{
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <Printer className="w-4 h-4" />
-              <span>Печать / Сохранить PDF</span>
+              <span>{dict.common.printSavePdf}</span>
             </button>
             <button
               onClick={onClose}
+              aria-label={dict.common.closeWindow}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
               <X className="w-5 h-5" />
@@ -227,33 +244,33 @@ export const OccupancyReportModal: React.FC<{
         <div id="printable-document" className="p-6 bg-white border border-slate-300 rounded-xl mt-4 text-slate-900 space-y-5">
           <div className="text-center pb-4 border-b-2 border-slate-900">
             <div className="text-xs font-bold uppercase text-slate-950">
-              ИНСТИТУТ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ И ТЕЛЕКОММУНИКАЦИЙ
+              {dict.common.instituteFull}
             </div>
             <div className="text-base font-bold mt-2 uppercase tracking-wide">
-              СВОДНЫЙ ОТЧЕТ ПО ЗАСЕЛЕННОСТИ ЖИЛОГО ФОНДА ОБЩЕЖИТИЯ № 1
+              {dict.prints.occHeading}
             </div>
             <div className="text-xs text-slate-500 mt-1 font-mono">
-              Дата формирования: {formatToday()} г. · Всего студентов в реестре: {students.length} · В очереди: {pendingCount}
+              {t('prints.occMeta', { date: formatToday(language), total: students.length, pending: pendingCount })}
             </div>
           </div>
 
           <table className="w-full text-left text-xs border-collapse border border-slate-300">
             <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[11px]">
               <tr>
-                <th className="py-2.5 px-3 border border-slate-300">Корпус</th>
-                <th className="py-2.5 px-3 border border-slate-300">Этаж</th>
-                <th className="py-2.5 px-3 border border-slate-300 text-right">Жилых комнат</th>
-                <th className="py-2.5 px-3 border border-slate-300 text-right">Всего мест</th>
-                <th className="py-2.5 px-3 border border-slate-300 text-right">Заселено</th>
-                <th className="py-2.5 px-3 border border-slate-300 text-right">Свободно</th>
-                <th className="py-2.5 px-3 border border-slate-300 text-right">Загрузка</th>
+                <th className="py-2.5 px-3 border border-slate-300">{dict.prints.occColBlock}</th>
+                <th className="py-2.5 px-3 border border-slate-300">{dict.prints.occColFloor}</th>
+                <th className="py-2.5 px-3 border border-slate-300 text-right">{dict.prints.occColRooms}</th>
+                <th className="py-2.5 px-3 border border-slate-300 text-right">{dict.prints.occColCap}</th>
+                <th className="py-2.5 px-3 border border-slate-300 text-right">{dict.prints.occColOcc}</th>
+                <th className="py-2.5 px-3 border border-slate-300 text-right">{dict.prints.occColFree}</th>
+                <th className="py-2.5 px-3 border border-slate-300 text-right">{dict.prints.occColRate}</th>
               </tr>
             </thead>
             <tbody className="font-mono tabular-nums">
               {rows.map((r, i) => (
                 <tr key={i} className="hover:bg-slate-50">
                   <td className="py-2 px-3 border border-slate-300 font-sans font-semibold">{r.block}</td>
-                  <td className="py-2 px-3 border border-slate-300">{r.floor} этаж</td>
+                  <td className="py-2 px-3 border border-slate-300">{t('common.floorFull', { n: r.floor })}</td>
                   <td className="py-2 px-3 border border-slate-300 text-right">{r.roomCount}</td>
                   <td className="py-2 px-3 border border-slate-300 text-right">{r.capacity}</td>
                   <td className="py-2 px-3 border border-slate-300 text-right font-bold">{r.occupied}</td>
@@ -264,7 +281,7 @@ export const OccupancyReportModal: React.FC<{
             </tbody>
             <tfoot className="bg-slate-100 font-bold font-mono tabular-nums">
               <tr>
-                <td colSpan={2} className="py-2.5 px-3 border border-slate-300 font-sans">ИТОГО ПО ОБЩЕЖИТИЮ</td>
+                <td colSpan={2} className="py-2.5 px-3 border border-slate-300 font-sans">{dict.prints.occTotalRow}</td>
                 <td className="py-2.5 px-3 border border-slate-300 text-right">{totalRooms}</td>
                 <td className="py-2.5 px-3 border border-slate-300 text-right">{totalCapacity}</td>
                 <td className="py-2.5 px-3 border border-slate-300 text-right">{totalOccupied}</td>
@@ -275,19 +292,19 @@ export const OccupancyReportModal: React.FC<{
           </table>
 
           <p className="text-[11px] text-slate-500 italic">
-            Примечание: 1-й этаж в каждом корпусе является служебным (вестибюль, кабинет коменданта у главного входа, кухня, прачечная, читальный зал, санузлы, техпомещение) и не содержит жилых комнат.
+            {dict.prints.occFootnote}
           </p>
 
           <div className="pt-6 grid grid-cols-2 gap-8 text-xs">
             <div>
-              <div className="text-slate-600 mb-6">Комендант общежития:</div>
+              <div className="text-slate-600 mb-6">{dict.prints.occSignLeft}</div>
               <div className="border-b border-slate-400 w-44"></div>
-              <div className="text-[10px] text-slate-400 mt-1">Соколова А.В. / подпись</div>
+              <div className="text-[10px] text-slate-400 mt-1">{dict.common.commandantShort} / {dict.common.signatureLabel}</div>
             </div>
             <div className="text-right flex flex-col items-end">
-              <div className="text-slate-600 mb-6">Начальник управления студгородком:</div>
+              <div className="text-slate-600 mb-6">{dict.prints.occSignRight}</div>
               <div className="border-b border-slate-400 w-44"></div>
-              <div className="text-[10px] text-slate-400 mt-1">подпись / расшифровка</div>
+              <div className="text-[10px] text-slate-400 mt-1">{dict.common.signatureFull}</div>
             </div>
           </div>
         </div>
@@ -305,6 +322,7 @@ export const BillingReportModal: React.FC<{
   subtitle?: string;
   onClose: () => void;
 }> = ({ payments, title, subtitle, onClose }) => {
+  const { dict, t, language, translatePaymentStatus } = useLanguage();
   const handlePrint = () => window.print();
   const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
   const paidSum = payments.filter(p => p.status === 'Оплачено').reduce((s, p) => s + p.amount, 0);
@@ -324,10 +342,11 @@ export const BillingReportModal: React.FC<{
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <Printer className="w-4 h-4" />
-              <span>Печать / Сохранить PDF</span>
+              <span>{dict.common.printSavePdf}</span>
             </button>
             <button
               onClick={onClose}
+              aria-label={dict.common.closeWindow}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
               <X className="w-5 h-5" />
@@ -338,39 +357,39 @@ export const BillingReportModal: React.FC<{
         <div id="printable-document" className="p-6 bg-white border border-slate-300 rounded-xl mt-4 text-slate-900 space-y-5">
           <div className="text-center pb-4 border-b-2 border-slate-900">
             <div className="text-xs font-bold uppercase text-slate-950">
-              СТУДЕНЧЕСКОЕ ОБЩЕЖИТИЕ № 1 · БУХГАЛТЕРИЯ И КОМЕНДАТУРА
+              {dict.prints.billHeaderLine}
             </div>
             <div className="text-base font-bold mt-2 uppercase tracking-wide">{title}</div>
             {subtitle && <div className="text-xs text-slate-600 mt-1">{subtitle}</div>}
             <div className="text-xs text-slate-500 mt-1 font-mono">
-              Дата выгрузки: {formatToday()} г. · Строк в ведомости: {payments.length}
+              {t('prints.billMeta', { date: formatToday(language), count: payments.length })}
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 text-xs border border-slate-300 rounded-lg p-3 bg-slate-50/60 font-mono tabular-nums">
             <div>
-              <div className="text-slate-500 font-sans">Всего по ведомости:</div>
-              <div className="font-bold text-sm text-slate-900">{totalAmount.toLocaleString('ru-RU')} ₽</div>
+              <div className="text-slate-500 font-sans">{dict.prints.billTotal}</div>
+              <div className="font-bold text-sm text-slate-900">{formatCurrencyTJS(totalAmount, language)}</div>
             </div>
             <div>
-              <div className="text-slate-500 font-sans">Оплачено:</div>
-              <div className="font-bold text-sm text-emerald-700">{paidSum.toLocaleString('ru-RU')} ₽</div>
+              <div className="text-slate-500 font-sans">{dict.prints.billPaid}</div>
+              <div className="font-bold text-sm text-emerald-700">{formatCurrencyTJS(paidSum, language)}</div>
             </div>
             <div>
-              <div className="text-slate-500 font-sans">Задолженность:</div>
-              <div className="font-bold text-sm text-red-700">{debtSum.toLocaleString('ru-RU')} ₽</div>
+              <div className="text-slate-500 font-sans">{dict.prints.billDebt}</div>
+              <div className="font-bold text-sm text-red-700">{formatCurrencyTJS(debtSum, language)}</div>
             </div>
           </div>
 
           <table className="w-full text-left text-[11px] border-collapse border border-slate-300">
             <thead className="bg-slate-100 text-slate-700 font-bold uppercase">
               <tr>
-                <th className="py-2 px-2.5 border border-slate-300">№ Квитанции</th>
-                <th className="py-2 px-2.5 border border-slate-300">Студент</th>
-                <th className="py-2 px-2.5 border border-slate-300">Комн.</th>
-                <th className="py-2 px-2.5 border border-slate-300">Период</th>
-                <th className="py-2 px-2.5 border border-slate-300 text-right">Сумма</th>
-                <th className="py-2 px-2.5 border border-slate-300">Статус</th>
+                <th className="py-2 px-2.5 border border-slate-300">{dict.prints.billColReceipt}</th>
+                <th className="py-2 px-2.5 border border-slate-300">{dict.prints.billColStudent}</th>
+                <th className="py-2 px-2.5 border border-slate-300">{dict.prints.billColRoom}</th>
+                <th className="py-2 px-2.5 border border-slate-300">{dict.prints.billColPeriod}</th>
+                <th className="py-2 px-2.5 border border-slate-300 text-right">{dict.prints.billColAmount}</th>
+                <th className="py-2 px-2.5 border border-slate-300">{dict.prints.billColStatus}</th>
               </tr>
             </thead>
             <tbody>
@@ -381,17 +400,17 @@ export const BillingReportModal: React.FC<{
                   <td className="py-1.5 px-2.5 border border-slate-300 font-mono">{p.roomNumber}</td>
                   <td className="py-1.5 px-2.5 border border-slate-300">{p.period}</td>
                   <td className="py-1.5 px-2.5 border border-slate-300 text-right font-mono tabular-nums font-semibold">
-                    {p.amount.toLocaleString('ru-RU')} ₽
+                    {formatCurrencyTJS(p.amount, language)}
                   </td>
-                  <td className="py-1.5 px-2.5 border border-slate-300">{p.status}</td>
+                  <td className="py-1.5 px-2.5 border border-slate-300">{translatePaymentStatus(p.status)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
           <div className="pt-4 flex justify-between text-xs text-slate-600">
-            <span>Ответственный: Комендант Соколова А.В.</span>
-            <span>Подпись: __________________</span>
+            <span>{dict.prints.billResponsible}</span>
+            <span>{dict.prints.billSign}</span>
           </div>
         </div>
       </div>
@@ -408,6 +427,7 @@ export const StudentsRegistryReportModal: React.FC<{
   filterSummary: string;
   onClose: () => void;
 }> = ({ students, rooms, filterSummary, onClose }) => {
+  const { dict, t, language, translateStudentStatus } = useLanguage();
   const handlePrint = () => window.print();
 
   return (
@@ -417,7 +437,7 @@ export const StudentsRegistryReportModal: React.FC<{
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-blue-700" />
             <span className="font-bold text-sm text-slate-900">
-              Ведомость контингента студентов общежития ({students.length} чел.)
+              {t('prints.regModalTitle', { count: students.length })}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -426,10 +446,11 @@ export const StudentsRegistryReportModal: React.FC<{
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <Printer className="w-4 h-4" />
-              <span>Печать / Сохранить PDF</span>
+              <span>{dict.common.printSavePdf}</span>
             </button>
             <button
               onClick={onClose}
+              aria-label={dict.common.closeWindow}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
               <X className="w-5 h-5" />
@@ -440,25 +461,25 @@ export const StudentsRegistryReportModal: React.FC<{
         <div id="printable-document" className="p-6 bg-white border border-slate-300 rounded-xl mt-4 text-slate-900 space-y-5">
           <div className="text-center pb-4 border-b-2 border-slate-900">
             <div className="text-xs font-bold uppercase text-slate-950">
-              СТУДЕНЧЕСКОЕ ОБЩЕЖИТИЕ № 1 · ОТДЕЛ ЗАСЕЛЕНИЯ
+              {dict.prints.regHeaderLine}
             </div>
             <div className="text-base font-bold mt-2 uppercase tracking-wide">
-              РЕЕСТР СТУДЕНТОВ ОБЩЕЖИТИЯ
+              {dict.prints.regHeading}
             </div>
             <div className="text-xs text-slate-600 mt-1">
-              Выборка: {filterSummary} · Всего записей: {students.length} · от {formatToday()} г.
+              {t('prints.regMeta', { filter: filterSummary, count: students.length, date: formatToday(language) })}
             </div>
           </div>
 
           <table className="w-full text-left text-[11px] border-collapse border border-slate-300">
             <thead className="bg-slate-100 text-slate-700 font-bold uppercase">
               <tr>
-                <th className="py-2 px-2 border border-slate-300">№</th>
-                <th className="py-2 px-2 border border-slate-300">ФИО студента</th>
-                <th className="py-2 px-2 border border-slate-300">Факультет / Курс</th>
-                <th className="py-2 px-2 border border-slate-300">Комната</th>
-                <th className="py-2 px-2 border border-slate-300">Контакты</th>
-                <th className="py-2 px-2 border border-slate-300">Статус</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColNum}</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColName}</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColFaculty}</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColRoom}</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColContacts}</th>
+                <th className="py-2 px-2 border border-slate-300">{dict.prints.regColStatus}</th>
               </tr>
             </thead>
             <tbody>
@@ -468,12 +489,14 @@ export const StudentsRegistryReportModal: React.FC<{
                   <tr key={st.id}>
                     <td className="py-1.5 px-2 border border-slate-300 font-mono text-slate-500">{idx + 1}</td>
                     <td className="py-1.5 px-2 border border-slate-300 font-medium">{st.fullName}</td>
-                    <td className="py-1.5 px-2 border border-slate-300">{st.faculty} ({st.course} к.)</td>
+                    <td className="py-1.5 px-2 border border-slate-300">
+                      {st.faculty} ({t('common.courseShort', { n: st.course })})
+                    </td>
                     <td className="py-1.5 px-2 border border-slate-300 font-mono">
                       {room ? `${room.roomNumber} (${room.block})` : '—'}
                     </td>
                     <td className="py-1.5 px-2 border border-slate-300 font-mono">{st.contacts}</td>
-                    <td className="py-1.5 px-2 border border-slate-300">{st.status}</td>
+                    <td className="py-1.5 px-2 border border-slate-300">{translateStudentStatus(st.status)}</td>
                   </tr>
                 );
               })}
@@ -481,8 +504,8 @@ export const StudentsRegistryReportModal: React.FC<{
           </table>
 
           <div className="pt-4 flex justify-between text-xs text-slate-600">
-            <span>Сформировано в ИСУ общежития</span>
-            <span>Комендант Соколова А.В.: __________________</span>
+            <span>{dict.prints.regFooterLeft}</span>
+            <span>{dict.prints.regFooterRight}</span>
           </div>
         </div>
       </div>

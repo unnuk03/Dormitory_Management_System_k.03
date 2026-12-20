@@ -24,6 +24,12 @@ import {
   X
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  DEFAULT_MONTHLY_TARIFF_TJS,
+  formatCurrencyReceiptTJS,
+  formatCurrencyTJS,
+} from '../utils/currency';
 import { RequestType, RequestPriority, Payment } from '../types/dormitory';
 import { CertificateModal } from './PrintableForms';
 
@@ -39,6 +45,16 @@ export const StudentPortal: React.FC = () => {
     setCurrentTab,
     openFloorMapAt
   } = useDormitory();
+  const {
+    dict,
+    t,
+    language,
+    translateStudentStatus,
+    translateRoomType,
+    translateRequestType,
+    translateRequestStatus,
+    translatePaymentStatus,
+  } = useLanguage();
 
   // Find linked student record without falling back to another student
   const student = currentUser.studentId != null
@@ -93,10 +109,9 @@ export const StudentPortal: React.FC = () => {
         <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h3 className="text-base font-bold text-slate-900">Профиль студента не привязан</h3>
+        <h3 className="text-base font-bold text-slate-900">{dict.common.studentProfileNotLinked}</h3>
         <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-          К учётной записи <span className="font-semibold text-slate-800">{currentUser.fullName}</span> не привязан
-          профиль проживающего (или карточка студента была удалена). Обратитесь к администратору общежития для привязки профиля.
+          {t('studentPortal.unlinkedBody', { name: currentUser.fullName })}
         </p>
       </div>
     );
@@ -114,7 +129,7 @@ export const StudentPortal: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2 text-xs font-semibold text-blue-200">
                 <Building2 className="w-4 h-4 text-blue-400" />
-                <span>Электронный пропуск в общежитие</span>
+                <span>{dict.studentPortal.passTitle}</span>
               </div>
               <span className="text-[10px] font-mono bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-400/30">
                 2026/2027
@@ -139,7 +154,7 @@ export const StudentPortal: React.FC = () => {
                   {student.faculty}
                 </div>
                 <div className="text-[11px] text-blue-300">
-                  {student.course} курс · ID: {student.id}
+                  {t('common.courseFull', { n: student.course })} · ID: {student.id}
                 </div>
               </div>
             </div>
@@ -147,14 +162,14 @@ export const StudentPortal: React.FC = () => {
 
           <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
             <div>
-              <div className="text-[10px] text-blue-300 uppercase tracking-wider">Назначенная комната</div>
+              <div className="text-[10px] text-blue-300 uppercase tracking-wider">{dict.studentPortal.assignedRoomLabel}</div>
               <div className="text-lg font-bold text-white font-mono mt-0.5">
-                {room ? `№ ${room.roomNumber} (${room.block})` : 'Ожидает заселения'}
+                {room ? `${t('common.roomPrefix', { number: room.roomNumber })} (${room.block})` : dict.studentPortal.awaitingSettlement}
               </div>
             </div>
 
             {/* QR Simulation */}
-            <div className="w-12 h-12 bg-white rounded-lg p-1 text-slate-900 flex items-center justify-center" title="Турникет СКУД общежития">
+            <div className="w-12 h-12 bg-white rounded-lg p-1 text-slate-900 flex items-center justify-center" title={dict.studentPortal.qrTitle}>
               <QrCode className="w-10 h-10" />
             </div>
           </div>
@@ -170,12 +185,12 @@ export const StudentPortal: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    {room ? `Комната № ${room.roomNumber}` : 'Комната не назначена'}
+                    {room ? t('common.roomFull', { number: room.roomNumber }) : dict.studentPortal.roomNotAssigned}
                   </h3>
                   <div className="text-[11px] text-slate-500">
                     {room
-                      ? `${room.block}, ${room.floor} этаж${room.type ? ` · ${room.type}` : ''}`
-                      : 'Заявление находится на рассмотрении'}
+                      ? `${room.block}, ${t('common.floorFull', { n: room.floor })}${room.type ? ` · ${translateRoomType(room.type)}` : ''}`
+                      : dict.studentPortal.underReview}
                   </div>
                 </div>
               </div>
@@ -187,10 +202,10 @@ export const StudentPortal: React.FC = () => {
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition-colors"
                   >
                     <MapPin className="w-3.5 h-3.5" />
-                    <span>На карте этажа</span>
+                    <span>{dict.studentPortal.onFloorMap}</span>
                   </button>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {room.capacity - room.freeSpaces} из {room.capacity} мест занято
+                    {t('studentPortal.occupiedRatio', { occupied: room.capacity - room.freeSpaces, capacity: room.capacity })}
                   </span>
                 </div>
               )}
@@ -199,12 +214,12 @@ export const StudentPortal: React.FC = () => {
             {/* Roommates List */}
             <div className="mt-4">
               <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Соседи по комнате ({roommates.length})
+                {t('studentPortal.roommatesTitle', { count: roommates.length })}
               </h4>
               
               {roommates.length === 0 ? (
                 <div className="p-4 bg-slate-50 rounded-xl text-xs text-slate-500 text-center">
-                  В комнате нет других зарегистрированных соседей или она свободна.
+                  {dict.studentPortal.noRoommates}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -219,7 +234,7 @@ export const StudentPortal: React.FC = () => {
                       </div>
                       <div>
                         <div className="font-semibold text-xs text-slate-900">{mate.fullName}</div>
-                        <div className="text-[11px] text-slate-500">{mate.faculty} · {mate.course} к.</div>
+                        <div className="text-[11px] text-slate-500">{mate.faculty} · {t('common.courseShort', { n: mate.course })}</div>
                         <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
                           <Phone className="w-2.5 h-2.5" />
                           <span>{mate.contacts}</span>
@@ -234,8 +249,8 @@ export const StudentPortal: React.FC = () => {
 
           {/* Quick Notice */}
           <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Дата заселения по договору: <strong>{student.settlementDate || '01.09.2026'}</strong></span>
-            <span className="text-blue-600 font-medium">Статус: {student.status}</span>
+            <span>{dict.studentPortal.settlementDateLabel} <strong>{student.settlementDate || '01.09.2026'}</strong></span>
+            <span className="text-blue-600 font-medium">{dict.studentPortal.statusLabel} {translateStudentStatus(student.status)}</span>
           </div>
         </div>
 
@@ -250,10 +265,10 @@ export const StudentPortal: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-sm text-slate-900">
-                {commandantUser?.fullName || 'Соколова Анна Васильевна'}
+                {commandantUser?.fullName || dict.common.commandantFull}
               </span>
               <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-300">
-                {commandantUser?.statusNotice || 'Комендант · На месте'}
+                {commandantUser?.statusNotice || dict.studentPortal.commandantOnline}
               </span>
             </div>
             <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
@@ -264,12 +279,12 @@ export const StudentPortal: React.FC = () => {
               <span>·</span>
               <span className="flex items-center gap-1 text-slate-600">
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                {commandantUser?.office || 'Кабинет коменданта (1 этаж, рядом с главным входом)'}
+                {commandantUser?.office || dict.home.officeDefault}
               </span>
               <span>·</span>
               <span className="flex items-center gap-1 text-slate-500">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                {commandantUser?.officeHours || 'Пн–Пт: 08:30 – 17:30'}
+                {commandantUser?.officeHours || dict.home.hoursDefault}
               </span>
             </div>
           </div>
@@ -281,21 +296,21 @@ export const StudentPortal: React.FC = () => {
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-slate-700 text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
           >
             <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Справка о проживании</span>
+            <span>{dict.studentPortal.certificateBtn}</span>
           </button>
           <button
             onClick={() => setCurrentTab('student_duties')}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-slate-700 text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
           >
             <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-            <span>График дежурств</span>
+            <span>{dict.studentPortal.dutiesBtn}</span>
           </button>
           <button
             onClick={() => setIsNewRequestOpen(true)}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
           >
             <Wrench className="w-3.5 h-3.5" />
-            <span>Подать заявку</span>
+            <span>{dict.studentPortal.submitRequestBtn}</span>
           </button>
         </div>
       </div>
@@ -308,28 +323,28 @@ export const StudentPortal: React.FC = () => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Wrench className="w-4 h-4 text-blue-600" />
-              <h3 className="font-bold text-sm text-slate-900">Мои заявки на ремонт ({myRequests.length})</h3>
+              <h3 className="font-bold text-sm text-slate-900">{t('studentPortal.myRequestsTitle', { count: myRequests.length })}</h3>
             </div>
             <button
               onClick={() => setIsNewRequestOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Подать заявку</span>
+              <span>{dict.studentPortal.submitRequestBtn}</span>
             </button>
           </div>
 
           <div className="mt-4 space-y-3">
             {myRequests.length === 0 ? (
               <div className="text-center py-10 text-slate-400 text-xs">
-                У вас нет активных заявок на обслуживание.
+                {dict.studentPortal.noRequests}
               </div>
             ) : (
               myRequests.map(req => (
                 <div key={req.id} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900">
-                      #{req.id} · {req.requestType}
+                      #{req.id} · {translateRequestType(req.requestType)}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       req.status === 'Выполнена' 
@@ -338,15 +353,15 @@ export const StudentPortal: React.FC = () => {
                           ? 'bg-blue-100 text-blue-800' 
                           : 'bg-amber-100 text-amber-800'
                     }`}>
-                      {req.status}
+                      {translateRequestStatus(req.status)}
                     </span>
                   </div>
 
                   <p className="text-slate-700 font-medium">{req.description}</p>
 
                   <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-200/60">
-                    <span>Подана: {req.createdAt}</span>
-                    <span>Мастер: {req.assignedUser}</span>
+                    <span>{t('studentPortal.submittedAt', { date: req.createdAt })}</span>
+                    <span>{t('studentPortal.masterLabel', { name: req.assignedUser === 'Не назначен' ? dict.common.notAssigned : req.assignedUser })}</span>
                   </div>
                 </div>
               ))
@@ -359,17 +374,17 @@ export const StudentPortal: React.FC = () => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-emerald-600" />
-              <h3 className="font-bold text-sm text-slate-900">Мои счета и квитанции ({myPayments.length})</h3>
+              <h3 className="font-bold text-sm text-slate-900">{t('studentPortal.myPaymentsTitle', { count: myPayments.length })}</h3>
             </div>
             <div className="text-xs text-slate-500 font-medium">
-              Тариф: 3 500 ₽ / мес
+              {t('studentPortal.tariffLabel', { amount: formatCurrencyTJS(DEFAULT_MONTHLY_TARIFF_TJS, language) })}
             </div>
           </div>
 
           <div className="mt-4 space-y-3">
             {myPayments.length === 0 ? (
               <div className="text-center py-10 text-slate-400 text-xs">
-                Счета не выставлены.
+                {dict.studentPortal.noPayments}
               </div>
             ) : (
               myPayments.map(p => (
@@ -380,23 +395,25 @@ export const StudentPortal: React.FC = () => {
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         p.status === 'Оплачено' 
                           ? 'bg-emerald-100 text-emerald-800' 
-                          : 'bg-red-100 text-red-800'
+                          : p.status === 'Задолженность'
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-amber-100 text-amber-800'
                       }`}>
-                        {p.status}
+                        {translatePaymentStatus(p.status)}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
-                      № {p.receiptNumber} · от {p.date} г.
+                      {t('common.roomPrefix', { number: p.receiptNumber })} · {t('common.fromDate', { date: p.date })}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-bold text-slate-900 text-sm">
-                      {p.amount.toLocaleString('ru-RU')} ₽
+                      {formatCurrencyTJS(p.amount, language)}
                     </span>
                     <button
                       onClick={() => setViewingReceipt(p)}
-                      title="Просмотр и печать квитанции"
+                      title={dict.studentPortal.viewReceiptTitle}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-300 transition-colors"
                     >
                       <Printer className="w-4 h-4" />
@@ -416,7 +433,7 @@ export const StudentPortal: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
-                Заявка на ремонт в комнату {room ? `№ ${room.roomNumber}` : ''}
+                {t('studentPortal.requestModalTitle', { room: room ? t('common.roomPrefix', { number: room.roomNumber }) : '' })}
               </h3>
               <button onClick={() => setIsNewRequestOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -425,39 +442,41 @@ export const StudentPortal: React.FC = () => {
 
             <form onSubmit={handleSubmitRequest} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Категория проблемы</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.requests.fieldCategory}</label>
                 <select
                   value={requestType}
                   onChange={(e) => setRequestType(e.target.value as any)}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
                 >
-                  <option value="Сантехника">Сантехника (кран, смеситель, слив, засор)</option>
-                  <option value="Электрика">Электрика (розетка, лампа, проводка)</option>
-                  <option value="Мебель">Мебель (кровать, стул, замок, полка)</option>
-                  <option value="Интернет / Сеть">Интернет / Сеть (кабель, роутер)</option>
-                  <option value="Бытовые вопросы">Бытовые вопросы (окна, батареи отопления)</option>
+                  <option value="Сантехника">{dict.requestTypes.plumbing}</option>
+                  <option value="Электрика">{dict.requestTypes.electric}</option>
+                  <option value="Мебель">{dict.requestTypes.furniture}</option>
+                  <option value="Интернет / Сеть">{dict.requestTypes.internet}</option>
+                  <option value="Бытовые вопросы">{dict.requestTypes.household}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Срочность</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.requests.fieldPriority}</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as any)}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
                 >
-                  <option value="Обычный">Обычный (плановый ремонт)</option>
-                  <option value="Срочный">Срочный (требуется в течение 24 часов)</option>
-                  <option value="Аварийный">Аварийный (протечка, искрение)</option>
+                  <option value="Обычный">{dict.priorities.normal}</option>
+                  <option value="Срочный">{dict.priorities.urgent}</option>
+                  <option value="Аварийный">{dict.priorities.emergency}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Описание неисправности *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.requests.fieldDesc}</label>
                 <textarea
                   rows={3}
                   required
-                  placeholder="Опишите подробнее проблему и когда вы обычно находитесь в комнате..."
+                  minLength={3}
+                  maxLength={1000}
+                  placeholder={dict.requests.fieldDescPlaceholder}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none"
@@ -470,13 +489,13 @@ export const StudentPortal: React.FC = () => {
                   onClick={() => setIsNewRequestOpen(false)}
                   className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition-colors"
                 >
-                  Отправить коменданту
+                  {dict.studentPortal.requestSubmitBtn}
                 </button>
               </div>
             </form>
@@ -490,7 +509,7 @@ export const StudentPortal: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full p-6 my-8 print-modal-card">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 no-print">
               <span className="font-bold text-sm text-slate-900">
-                Квитанция об оплате проживания
+                {dict.studentPortal.receiptModalTitle}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -498,7 +517,7 @@ export const StudentPortal: React.FC = () => {
                   className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Печать квитанции</span>
+                  <span>{dict.billing.printReceiptBtn}</span>
                 </button>
                 <button
                   onClick={() => setViewingReceipt(null)}
@@ -512,46 +531,53 @@ export const StudentPortal: React.FC = () => {
             <div id="printable-receipt" className="p-6 bg-white border border-slate-300 rounded-xl mt-4 text-slate-900 space-y-4">
               <div className="text-center pb-4 border-b-2 border-slate-900">
                 <div className="text-[11px] uppercase tracking-widest text-slate-600">
-                  ИНСТИТУТ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ И ТЕЛЕКОММУНИКАЦИЙ
+                  {dict.common.instituteFull}
                 </div>
-                <div className="text-sm font-bold mt-1 text-slate-950">
-                  СТУДЕНЧЕСКОЕ ОБЩЕЖИТИЕ № 1
+                <div className="text-sm font-bold mt-1 text-slate-950 uppercase">
+                  {dict.common.dormitoryNumber}
                 </div>
                 <div className="text-base font-bold uppercase tracking-wider text-slate-900 mt-3">
-                  КВИТАНЦИЯ № {viewingReceipt.receiptNumber}
+                  {t('billing.receiptNumber', { number: viewingReceipt.receiptNumber })}
                 </div>
                 <div className="text-xs text-slate-500">
-                  от {viewingReceipt.date} г.
+                  {t('common.fromDate', { date: viewingReceipt.date })}
                 </div>
               </div>
 
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between py-1.5 border-b border-slate-200">
-                  <span className="text-slate-600">Плательщик:</span>
+                  <span className="text-slate-600">{dict.studentPortal.receiptPayer}</span>
                   <span className="font-bold text-slate-900">{viewingReceipt.studentName}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-slate-200">
-                  <span className="text-slate-600">Комната:</span>
-                  <span className="font-semibold text-slate-900">№ {viewingReceipt.roomNumber}</span>
+                  <span className="text-slate-600">{dict.studentPortal.receiptRoom}</span>
+                  <span className="font-semibold text-slate-900">{t('common.roomPrefix', { number: viewingReceipt.roomNumber })}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-slate-200">
-                  <span className="text-slate-600">Период:</span>
+                  <span className="text-slate-600">{dict.studentPortal.receiptPeriod}</span>
                   <span className="text-slate-900">{viewingReceipt.period}</span>
                 </div>
                 <div className="flex justify-between py-2 border-b-2 border-slate-900 text-sm">
-                  <span className="font-bold text-slate-900">Сумма к оплате:</span>
+                  <span className="font-bold text-slate-900">{dict.studentPortal.receiptAmount}</span>
                   <span className="font-mono font-bold text-slate-950">
-                    {viewingReceipt.amount.toLocaleString('ru-RU')},00 руб.
+                    {formatCurrencyReceiptTJS(viewingReceipt.amount, language)}
                   </span>
                 </div>
               </div>
 
               <div className="pt-4 flex justify-between items-center text-xs">
                 <div className="text-slate-500">
-                  Статус: <strong className="text-emerald-700">{viewingReceipt.status}</strong>
+                  {dict.studentPortal.statusLabel}{' '}
+                  <strong className={viewingReceipt.status === 'Оплачено' ? 'text-emerald-700' : viewingReceipt.status === 'Задолженность' ? 'text-red-700' : 'text-amber-700'}>
+                    {translatePaymentStatus(viewingReceipt.status)}
+                  </strong>
                 </div>
-                <div className="border border-emerald-600 text-emerald-700 px-3 py-1 rounded font-bold uppercase text-[10px] tracking-widest">
-                  ✓ ОПЛАЧЕНО
+                <div className={`border px-3 py-1 rounded font-bold uppercase text-[10px] tracking-widest ${
+                  viewingReceipt.status === 'Оплачено'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-amber-600 text-amber-700'
+                }`}>
+                  {viewingReceipt.status === 'Оплачено' ? `✓ ${dict.studentPortal.stampPaid}` : dict.studentPortal.stampUnpaid}
                 </div>
               </div>
             </div>
@@ -564,7 +590,7 @@ export const StudentPortal: React.FC = () => {
         <CertificateModal
           student={student}
           room={room}
-          commandantName={commandantUser?.fullName || 'Соколова А.В.'}
+          commandantName={commandantUser?.fullName || dict.common.commandantShort}
           onClose={() => setIsCertificateOpen(false)}
         />
       )}

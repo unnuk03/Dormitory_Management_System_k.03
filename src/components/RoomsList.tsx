@@ -14,6 +14,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Room } from '../types/dormitory';
 import { Pagination } from './Pagination';
 import { OccupancyReportModal } from './PrintableForms';
@@ -33,6 +34,7 @@ export const RoomsList: React.FC = () => {
     activeRole,
     showToast,
   } = useDormitory();
+  const { dict, t, translateRoomType, translateRoomGender } = useLanguage();
 
   const activeBlocks = useMemo(() => blocks.filter(b => b.isActive), [blocks]);
   const activeRooms = useMemo(() => rooms.filter(r => !r.isArchived), [rooms]);
@@ -178,7 +180,7 @@ export const RoomsList: React.FC = () => {
     e.preventDefault();
     if (isMutatingRooms) return;
     if (!formData.roomNumber.trim()) {
-      showToast('Введите номер или название помещения', 'error');
+      showToast(dict.rooms.errRoomNumber, 'error');
       return;
     }
 
@@ -224,12 +226,12 @@ export const RoomsList: React.FC = () => {
 
   const handleDelete = (room: Room) => {
     if (room.serviceType === 'commandant_office') {
-      showToast('Кабинет коменданта на 1-м этаже нельзя удалить из служебного фонда', 'error');
+      showToast(dict.rooms.errCommandantDelete, 'error');
       return;
     }
     const occupants = students.filter(s => s.roomId === room.id && s.status === 'Проживает');
     if (occupants.length > 0) {
-      showToast(`В комнате № ${room.roomNumber} проживает ${occupants.length} чел. Сначала выселите жильцов.`, 'error');
+      showToast(t('rooms.errRoomOccupied', { number: room.roomNumber, count: occupants.length }), 'error');
       return;
     }
     setConfirmDeleteRoom(room);
@@ -240,10 +242,14 @@ export const RoomsList: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Номерной фонд общежития</h2>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">{dict.rooms.title}</h2>
           <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
-            Жилых комнат (2–N эт.): {residentialRooms.length} ({totalCapacity} мест, свободно {totalFree}) ·
-            Служебных помещений (1 эт.): {serviceRooms.length}
+            {t('rooms.subtitle', {
+              living: residentialRooms.length,
+              capacity: totalCapacity,
+              free: totalFree,
+              service: serviceRooms.length,
+            })}
           </p>
         </div>
 
@@ -254,7 +260,7 @@ export const RoomsList: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <Printer className="w-4 h-4 text-slate-500" />
-              <span>Отчет по заселенности</span>
+              <span>{dict.rooms.reportBtn}</span>
             </button>
 
             <button
@@ -262,7 +268,7 @@ export const RoomsList: React.FC = () => {
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Добавить комнату</span>
+              <span>{dict.rooms.addBtn}</span>
             </button>
           </div>
         )}
@@ -280,7 +286,7 @@ export const RoomsList: React.FC = () => {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Жилые комнаты ({residentialRooms.length})
+              {t('rooms.tabResidential', { count: residentialRooms.length })}
             </button>
             <button
               onClick={() => setRoomKindFilter('service')}
@@ -290,7 +296,7 @@ export const RoomsList: React.FC = () => {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Служебные зоны 1 этажа ({serviceRooms.length})
+              {t('rooms.tabService', { count: serviceRooms.length })}
             </button>
             <button
               onClick={() => setRoomKindFilter('all')}
@@ -300,7 +306,7 @@ export const RoomsList: React.FC = () => {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Все ({activeRooms.length})
+              {t('rooms.tabAll', { count: activeRooms.length })}
             </button>
           </div>
         </div>
@@ -310,7 +316,7 @@ export const RoomsList: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Поиск по номеру или названию..."
+              placeholder={dict.rooms.searchPlaceholder}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
@@ -323,10 +329,10 @@ export const RoomsList: React.FC = () => {
               onChange={e => setBlockFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none bg-white text-slate-700"
             >
-              <option value="all">Все корпуса ({activeBlocks.length})</option>
+              <option value="all">{t('rooms.allBlocks', { count: activeBlocks.length })}</option>
               {activeBlocks.map(b => (
                 <option key={b.id} value={b.name}>
-                  {b.name} ({b.floorsCount} эт.)
+                  {b.name} ({t('common.floorShort', { n: b.floorsCount })})
                 </option>
               ))}
             </select>
@@ -338,10 +344,10 @@ export const RoomsList: React.FC = () => {
               onChange={e => setFloorFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none bg-white text-slate-700"
             >
-              <option value="all">Все этажи (1–{maxFilterFloors})</option>
+              <option value="all">{t('rooms.allFloors', { max: maxFilterFloors })}</option>
               {Array.from({ length: maxFilterFloors }, (_, idx) => idx + 1).map(f => (
                 <option key={f} value={String(f)}>
-                  {f} этаж {f === 1 ? '(служебный)' : '(жилой)'}
+                  {t('common.floorFull', { n: f })} {f === 1 ? dict.common.floorServiceTag : dict.common.floorLivingTag}
                 </option>
               ))}
             </select>
@@ -353,9 +359,9 @@ export const RoomsList: React.FC = () => {
               onChange={e => setStatusFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none bg-white text-slate-700"
             >
-              <option value="all">Все статусы</option>
-              <option value="free">Со свободными местами</option>
-              <option value="full">Полностью заполненные</option>
+              <option value="all">{dict.rooms.allStatuses}</option>
+              <option value="free">{dict.rooms.statusFree}</option>
+              <option value="full">{dict.rooms.statusFull}</option>
             </select>
           </div>
         </div>
@@ -373,7 +379,7 @@ export const RoomsList: React.FC = () => {
                     onClick={() => toggleSort('roomNumber')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Помещение</span>
+                    <span>{dict.rooms.colRoom}</span>
                     <ArrowUpDown
                       className={`w-3 h-3 ${sortField === 'roomNumber' ? 'text-blue-700' : 'text-slate-400'}`}
                     />
@@ -385,20 +391,20 @@ export const RoomsList: React.FC = () => {
                     onClick={() => toggleSort('floor')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Корпус и этаж</span>
+                    <span>{dict.rooms.colBlockFloor}</span>
                     <ArrowUpDown
                       className={`w-3 h-3 ${sortField === 'floor' ? 'text-blue-700' : 'text-slate-400'}`}
                     />
                   </button>
                 </th>
-                <th className="py-3 px-4 uppercase tracking-wider">Тип / Режим</th>
+                <th className="py-3 px-4 uppercase tracking-wider">{dict.rooms.colTypeMode}</th>
                 <th className="py-3 px-4">
                   <button
                     type="button"
                     onClick={() => toggleSort('capacity')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Вместимость</span>
+                    <span>{dict.rooms.colCapacity}</span>
                     <ArrowUpDown
                       className={`w-3 h-3 ${sortField === 'capacity' ? 'text-blue-700' : 'text-slate-400'}`}
                     />
@@ -410,21 +416,21 @@ export const RoomsList: React.FC = () => {
                     onClick={() => toggleSort('freeSpaces')}
                     className="flex items-center gap-1 hover:text-slate-900 uppercase tracking-wider"
                   >
-                    <span>Свободно мест</span>
+                    <span>{dict.rooms.colFree}</span>
                     <ArrowUpDown
                       className={`w-3 h-3 ${sortField === 'freeSpaces' ? 'text-blue-700' : 'text-slate-400'}`}
                     />
                   </button>
                 </th>
-                <th className="py-3 px-4 uppercase tracking-wider">Текущие жильцы / Статус</th>
-                <th className="py-3 px-4 text-right uppercase tracking-wider">Действия</th>
+                <th className="py-3 px-4 uppercase tracking-wider">{dict.rooms.colOccupants}</th>
+                <th className="py-3 px-4 text-right uppercase tracking-wider">{dict.rooms.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedRooms.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    Помещения по заданным фильтрам не найдены.
+                    {dict.rooms.empty}
                   </td>
                 </tr>
               ) : (
@@ -449,7 +455,7 @@ export const RoomsList: React.FC = () => {
                             {room.roomNumber}
                           </span>
                           {room.hasBalcony && (
-                            <span className="text-[10px] text-blue-600 font-medium">балкон</span>
+                            <span className="text-[10px] text-blue-600 font-medium">{dict.rooms.balcony}</span>
                           )}
                         </div>
                       </td>
@@ -457,31 +463,27 @@ export const RoomsList: React.FC = () => {
                       <td className="py-2.5 px-4">
                         <div className="font-medium text-slate-800">{room.block}</div>
                         <div className="text-[11px] text-slate-500 font-mono">
-                          {room.floor} этаж {room.floor === 1 ? '(служебный)' : '(жилой)'}
+                          {t('common.floorFull', { n: room.floor })} {room.floor === 1 ? dict.common.floorServiceTag : dict.common.floorLivingTag}
                         </div>
                       </td>
 
                       <td className="py-2.5 px-4">
                         <div className="font-medium">
                           {isCommandantOffice
-                            ? 'Кабинет коменданта'
+                            ? dict.rooms.commandantOffice
                             : room.isServiceRoom
-                              ? room.serviceTypeName || 'Служебная зона'
-                              : room.type || 'Стандарт'}
+                              ? room.serviceTypeName || dict.rooms.serviceZone
+                              : translateRoomType(room.type || 'Стандарт')}
                         </div>
                         <div className="text-[11px] text-slate-500">
                           {room.isServiceRoom
-                            ? room.operatingHours || 'Служебный режим'
-                            : room.genderPreference === 'мужской'
-                              ? 'Мужская'
-                              : room.genderPreference === 'женский'
-                                ? 'Женская'
-                                : 'Общая'}
+                            ? room.operatingHours || dict.rooms.serviceSchedule
+                            : translateRoomGender(room.genderPreference)}
                         </div>
                       </td>
 
                       <td className="py-2.5 px-4 font-mono tabular-nums">
-                        {room.isServiceRoom ? '—' : `${room.capacity} мест`}
+                        {room.isServiceRoom ? '—' : `${room.capacity} ${dict.common.places}`}
                       </td>
 
                       <td className="py-2.5 px-4">
@@ -493,7 +495,7 @@ export const RoomsList: React.FC = () => {
                                 : 'text-indigo-700 bg-indigo-50 border-indigo-200'
                             }`}
                           >
-                            {isCommandantOffice ? 'Администрация' : 'Служебное'}
+                            {isCommandantOffice ? dict.rooms.adminBadge : dict.rooms.serviceBadge}
                           </span>
                         ) : (
                           <span
@@ -505,16 +507,16 @@ export const RoomsList: React.FC = () => {
                                   : 'bg-amber-50 text-amber-700 border border-amber-200'
                             }`}
                           >
-                            {room.freeSpaces} из {room.capacity} своб.
+                            {t('rooms.freeOfCap', { free: room.freeSpaces, capacity: room.capacity })}
                           </span>
                         )}
                       </td>
 
                       <td className="py-2.5 px-4">
                         {room.isServiceRoom ? (
-                          <span className="text-xs text-slate-600">{room.statusNotes || 'Активно'}</span>
+                          <span className="text-xs text-slate-600">{room.statusNotes || dict.rooms.activeDefault}</span>
                         ) : occupants.length === 0 ? (
-                          <span className="text-slate-400 italic">Свободная комната</span>
+                          <span className="text-slate-400 italic">{dict.rooms.emptyRoom}</span>
                         ) : (
                           <div className="flex flex-col gap-0.5 max-w-[230px]">
                             {occupants.map(occ => (
@@ -523,7 +525,7 @@ export const RoomsList: React.FC = () => {
                                 className="text-[11px] text-slate-700 font-medium truncate"
                                 title={occ.fullName}
                               >
-                                {occ.fullName} ({occ.course} к.)
+                                {occ.fullName} ({t('common.courseShort', { n: occ.course })})
                               </span>
                             ))}
                           </div>
@@ -536,7 +538,7 @@ export const RoomsList: React.FC = () => {
                             <>
                               <button
                                 onClick={() => handleOpenEdit(room)}
-                                title="Редактировать параметры"
+                                title={dict.rooms.editTitle}
                                 className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded transition-colors"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -545,7 +547,7 @@ export const RoomsList: React.FC = () => {
                               {!isCommandantOffice && (
                                 <button
                                   onClick={() => handleDelete(room)}
-                                  title="Удалить или архивировать"
+                                  title={dict.rooms.deleteTitle}
                                   className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-slate-100 rounded transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -580,9 +582,9 @@ export const RoomsList: React.FC = () => {
               <h3 className="font-bold text-base text-slate-900">
                 {editingRoom
                   ? editingRoom.isServiceRoom
-                    ? `Служебное помещение: ${editingRoom.roomNumber}`
-                    : `Редактирование комнаты № ${editingRoom.roomNumber}`
-                  : 'Добавление жилой комнаты'}
+                    ? t('rooms.modalEditServiceTitle', { number: editingRoom.roomNumber })
+                    : t('rooms.modalEditRoomTitle', { number: editingRoom.roomNumber })
+                  : dict.rooms.modalAddTitle}
               </h3>
               <button
                 onClick={() => {
@@ -598,12 +600,12 @@ export const RoomsList: React.FC = () => {
             <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  {editingRoom?.isServiceRoom ? 'Название / номер помещения *' : 'Номер комнаты *'}
+                  {editingRoom?.isServiceRoom ? dict.rooms.fieldServiceName : dict.rooms.fieldRoomNumber}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder={editingRoom?.isServiceRoom ? 'Кабинет коменданта (А)' : 'Например: 501А'}
+                  placeholder={editingRoom?.isServiceRoom ? dict.rooms.fieldServicePlaceholder : dict.rooms.fieldRoomPlaceholder}
                   value={formData.roomNumber}
                   onChange={e => setFormData({ ...formData, roomNumber: e.target.value })}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none font-bold text-slate-800"
@@ -613,16 +615,15 @@ export const RoomsList: React.FC = () => {
               {editingRoom?.isServiceRoom ? (
                 <>
                   <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900">
-                    {editingRoom.block} · <strong>{editingRoom.floor} этаж (служебный)</strong>
-                    {editingRoom.serviceType === 'commandant_office' &&
-                      ' · Расположение у главного входа, исключён из студенческих дежурств'}
+                    {editingRoom.block} · <strong>{t('common.floorFull', { n: editingRoom.floor })} {dict.common.floorServiceTag}</strong>
+                    {editingRoom.serviceType === 'commandant_office' && dict.rooms.commandantNote}
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Режим работы</label>
+                    <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldHours}</label>
                     <input
                       type="text"
-                      placeholder="Пн–Сб: 09:00 – 18:00"
+                      placeholder={dict.rooms.fieldHoursPlaceholder}
                       value={formData.operatingHours}
                       onChange={e => setFormData({ ...formData, operatingHours: e.target.value })}
                       className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none"
@@ -630,10 +631,10 @@ export const RoomsList: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Статус / состояние</label>
+                    <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldStatusNotes}</label>
                     <input
                       type="text"
-                      placeholder="Работает в штатном режиме"
+                      placeholder={dict.rooms.fieldStatusPlaceholder}
                       value={formData.statusNotes}
                       onChange={e => setFormData({ ...formData, statusNotes: e.target.value })}
                       className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none"
@@ -643,13 +644,12 @@ export const RoomsList: React.FC = () => {
               ) : (
                 <>
                   <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900">
-                    Жилые комнаты размещаются только со <strong>2-го этажа</strong> (1-й этаж —
-                    служебный).
+                    {dict.rooms.livingFloorRule}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Корпус</label>
+                      <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldBlock}</label>
                       <select
                         value={formData.block}
                         onChange={e => {
@@ -673,7 +673,7 @@ export const RoomsList: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Жилой этаж</label>
+                      <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldLivingFloor}</label>
                       <select
                         value={formData.floor}
                         onChange={e => setFormData({ ...formData, floor: Number(e.target.value) })}
@@ -681,7 +681,7 @@ export const RoomsList: React.FC = () => {
                       >
                         {livingFloorOptions.map(f => (
                           <option key={f} value={f}>
-                            {f} этаж
+                            {t('common.floorFull', { n: f })}
                           </option>
                         ))}
                       </select>
@@ -690,35 +690,35 @@ export const RoomsList: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Вместимость (мест)</label>
+                      <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldCapacity}</label>
                       <select
                         value={formData.capacity}
                         onChange={e => setFormData({ ...formData, capacity: Number(e.target.value) })}
                         className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-mono"
                       >
-                        <option value={2}>2 места</option>
-                        <option value={3}>3 места</option>
-                        <option value={4}>4 места</option>
-                        <option value={5}>5 мест</option>
+                        <option value={2}>{t('rooms.capacityOpt', { n: 2 })}</option>
+                        <option value={3}>{t('rooms.capacityOpt', { n: 3 })}</option>
+                        <option value={4}>{t('rooms.capacityOpt', { n: 4 })}</option>
+                        <option value={5}>{t('rooms.capacityOpt5', { n: 5 })}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Тип комнаты</label>
+                      <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldType}</label>
                       <select
                         value={formData.type}
                         onChange={e => setFormData({ ...formData, type: e.target.value as any })}
                         className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                       >
-                        <option value="Стандарт">Стандарт</option>
-                        <option value="Комфорт">Комфорт</option>
-                        <option value="Блочный">Блочный</option>
+                        <option value="Стандарт">{dict.roomTypes.standard}</option>
+                        <option value="Комфорт">{dict.roomTypes.comfort}</option>
+                        <option value="Блочный">{dict.roomTypes.block}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Гендерное распределение</label>
+                    <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldGender}</label>
                     <select
                       value={formData.genderPreference}
                       onChange={e =>
@@ -726,9 +726,9 @@ export const RoomsList: React.FC = () => {
                       }
                       className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white"
                     >
-                      <option value="мужской">Мужская комната</option>
-                      <option value="женский">Женская комната</option>
-                      <option value="любой">Любая (общий блок)</option>
+                      <option value="мужской">{dict.genders.roomMaleForm}</option>
+                      <option value="женский">{dict.genders.roomFemaleForm}</option>
+                      <option value="любой">{dict.genders.roomAnyForm}</option>
                     </select>
                   </div>
 
@@ -741,17 +741,17 @@ export const RoomsList: React.FC = () => {
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                     <label htmlFor="hasBalcony" className="text-slate-700 font-medium cursor-pointer">
-                      Есть балкон или лоджия
+                      {dict.rooms.fieldBalcony}
                     </label>
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Примечания / Особенности</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.rooms.fieldNotes}</label>
                 <textarea
                   rows={2}
-                  placeholder="Особенности инвентаря, ремонта..."
+                  placeholder={dict.rooms.fieldNotesPlaceholder}
                   value={formData.notes}
                   onChange={e => setFormData({ ...formData, notes: e.target.value })}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none"
@@ -767,14 +767,14 @@ export const RoomsList: React.FC = () => {
                   }}
                   className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={isMutatingRooms}
                   className="px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold shadow-xs transition-colors disabled:opacity-60"
                 >
-                  {isMutatingRooms ? 'Сохранение...' : 'Сохранить'}
+                  {isMutatingRooms ? dict.common.saving : dict.common.save}
                 </button>
               </div>
             </form>
@@ -795,12 +795,13 @@ export const RoomsList: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6">
             <h3 className="font-bold text-sm text-slate-900">
-              Удаление / архивация: {confirmDeleteRoom.roomNumber}
+              {t('rooms.deleteModalTitle', { number: confirmDeleteRoom.roomNumber })}
             </h3>
             <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-              Исключить помещение № {confirmDeleteRoom.roomNumber} ({confirmDeleteRoom.block}) из
-              активного фонда? Если с ним связаны квитанции, заявки или дежурства, помещение будет
-              безопасно переведено в архив.
+              {t('rooms.deleteModalBody', {
+                number: confirmDeleteRoom.roomNumber,
+                block: confirmDeleteRoom.block,
+              })}
             </p>
             <div className="flex justify-end gap-2 mt-5">
               <button
@@ -808,7 +809,7 @@ export const RoomsList: React.FC = () => {
                 onClick={() => setConfirmDeleteRoom(null)}
                 className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
-                Отмена
+                {dict.common.cancel}
               </button>
               <button
                 type="button"
@@ -822,7 +823,7 @@ export const RoomsList: React.FC = () => {
                 }}
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white disabled:opacity-60"
               >
-                {isMutatingRooms ? 'Архивация...' : 'Подтвердить'}
+                {isMutatingRooms ? dict.rooms.archiving : dict.common.confirm}
               </button>
             </div>
           </div>

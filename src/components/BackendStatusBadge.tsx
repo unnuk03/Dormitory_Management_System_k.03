@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Database, RefreshCw, Server, ServerOff } from 'lucide-react';
 import { BackendHealthSnapshot, checkBackendHealth } from '../api/health';
-
-const INITIAL_SNAPSHOT: BackendHealthSnapshot = {
-  state: 'checking',
-  apiReachable: false,
-  databaseReachable: false,
-  checkedAtUtc: '',
-  summaryText: 'Проверка подключения к API...',
-};
+import { useLanguage } from '../i18n/LanguageContext';
 
 export const BackendStatusBadge: React.FC = () => {
-  const [snapshot, setSnapshot] = useState<BackendHealthSnapshot>(INITIAL_SNAPSHOT);
+  const { dict } = useLanguage();
+  const [snapshot, setSnapshot] = useState<BackendHealthSnapshot>({
+    state: 'checking',
+    apiReachable: false,
+    databaseReachable: false,
+    checkedAtUtc: '',
+    summaryText: dict.health.checkingSummary,
+  });
   const [isRefreshing, setIsRefreshing] = useState<boolean>(true);
   const activeControllerRef = useRef<AbortController | null>(null);
 
@@ -36,7 +36,7 @@ export const BackendStatusBadge: React.FC = () => {
           apiReachable: false,
           databaseReachable: false,
           checkedAtUtc: new Date().toISOString(),
-          summaryText: 'Сервер API недоступен (работает локальный режим)',
+          summaryText: dict.health.apiUnavailableSummary,
         });
       }
     } finally {
@@ -44,7 +44,7 @@ export const BackendStatusBadge: React.FC = () => {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [dict.health.apiUnavailableSummary]);
 
   useEffect(() => {
     void runHealthCheck();
@@ -60,28 +60,28 @@ export const BackendStatusBadge: React.FC = () => {
           container: 'bg-emerald-50 text-emerald-800 border-emerald-200',
           dot: 'bg-emerald-500',
           icon: <Database className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
-          label: 'Сервер и PostgreSQL доступны',
+          label: dict.health.healthy,
         };
       case 'database_unavailable':
         return {
           container: 'bg-amber-50 text-amber-800 border-amber-200',
           dot: 'bg-amber-500',
           icon: <Server className="w-3.5 h-3.5 text-amber-600 shrink-0" />,
-          label: 'Сервер доступен, БД недоступна',
+          label: dict.health.dbUnavailable,
         };
       case 'api_unavailable':
         return {
           container: 'bg-slate-100 text-slate-600 border-slate-200',
           dot: 'bg-rose-500',
           icon: <ServerOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />,
-          label: 'Сервер API недоступен',
+          label: dict.health.apiUnavailable,
         };
       default:
         return {
           container: 'bg-slate-50 text-slate-600 border-slate-200',
           dot: 'bg-slate-400 animate-pulse',
           icon: <Server className="w-3.5 h-3.5 text-slate-400 shrink-0" />,
-          label: 'Проверка API...',
+          label: dict.health.checking,
         };
     }
   })();
@@ -89,7 +89,7 @@ export const BackendStatusBadge: React.FC = () => {
   return (
     <div
       className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-[11px] font-medium ${badgeConfig.container}`}
-      title={snapshot.summaryText}
+      title={snapshot.state === 'checking' ? dict.health.checkingSummary : snapshot.state === 'api_unavailable' ? dict.health.apiUnavailableSummary : snapshot.summaryText}
       data-testid="backend-health-status"
       data-health-state={snapshot.state}
     >
@@ -100,8 +100,8 @@ export const BackendStatusBadge: React.FC = () => {
         type="button"
         onClick={() => void runHealthCheck()}
         disabled={isRefreshing}
-        title="Повторить проверку состояния API и PostgreSQL"
-        aria-label="Повторить проверку состояния API и PostgreSQL"
+        title={dict.health.refreshTitle}
+        aria-label={dict.health.refreshTitle}
         className="ml-0.5 p-0.5 rounded hover:bg-black/5 disabled:opacity-50 transition-colors"
       >
         <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />

@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DormitoryProvider, useDormitory } from './context/DormitoryContext';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
@@ -27,6 +28,7 @@ const SIDEBAR_COLLAPSED_SESSION_KEY = 'dormitory_ui_sidebar_collapsed_v1';
 
 const ToastBanner: React.FC = () => {
   const { toast, clearToast } = useDormitory();
+  const { dict } = useLanguage();
   if (!toast) return null;
 
   const styles =
@@ -51,7 +53,7 @@ const ToastBanner: React.FC = () => {
         <button
           onClick={clearToast}
           className="ml-1 p-0.5 rounded hover:bg-white/15 shrink-0"
-          aria-label="Закрыть уведомление"
+          aria-label={dict.common.closeNotification}
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -69,13 +71,14 @@ const MainContent: React.FC = () => {
     unmatchedStudentsCount,
     reloadRoomsAndBlocks,
   } = useDormitory();
+  const { dict, t } = useLanguage();
 
   return (
     <main className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
       {isRoomsLoading && !hasLoadedServerRooms && (
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs text-slate-700 shadow-xs">
           <Loader2 className="w-4 h-4 text-blue-700 animate-spin shrink-0" />
-          <span>Загрузка корпусов и номерного фонда с сервера...</span>
+          <span>{dict.common.loadingRooms}</span>
         </div>
       )}
 
@@ -84,7 +87,7 @@ const MainContent: React.FC = () => {
           <div className="flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold">Ошибка загрузки корпусов и комнат</div>
+              <div className="font-semibold">{dict.common.roomsLoadErrorTitle}</div>
               <div className="text-red-700 mt-0.5">{roomsError}</div>
             </div>
           </div>
@@ -95,7 +98,7 @@ const MainContent: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors shrink-0 self-start sm:self-auto disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRoomsLoading ? 'animate-spin' : ''}`} />
-            <span>Повторить загрузку</span>
+            <span>{dict.common.retryLoad}</span>
           </button>
         </div>
       )}
@@ -103,9 +106,7 @@ const MainContent: React.FC = () => {
       {hasLoadedServerRooms && !roomsError && unmatchedStudentsCount > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
           <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-          <span>
-            У {unmatchedStudentsCount} проживающих из локального реестра не удалось однозначно сопоставить комнату в текущем фонде сервера. Карточки студентов сохранены без принудительного назначения комнаты.
-          </span>
+          <span>{t('common.unmatchedStudentsNotice', { count: unmatchedStudentsCount })}</span>
         </div>
       )}
 
@@ -125,6 +126,7 @@ const MainContent: React.FC = () => {
 };
 
 const AuthenticatedAppShell: React.FC = () => {
+  const { dict } = useLanguage();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return window.sessionStorage.getItem(SIDEBAR_COLLAPSED_SESSION_KEY) === 'true';
@@ -175,14 +177,14 @@ const AuthenticatedAppShell: React.FC = () => {
             <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-slate-600">
                 <Building2 className="w-4 h-4 text-blue-700 shrink-0" />
-                <span>Информационная система общежития института (Dormitory Management System)</span>
+                <span>{dict.common.systemFullTitle}</span>
               </div>
 
               <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 text-slate-400">
                 <BackendStatusBadge />
-                <span>Автор проекта: Самадов Музаффар (3_40.01.01ра 2026 г.)</span>
+                <span>{dict.common.authorFooter}</span>
                 <span>·</span>
-                <span>ASP.NET Core / PostgreSQL / React</span>
+                <span>{dict.common.stackFooter}</span>
               </div>
             </div>
           </footer>
@@ -194,6 +196,7 @@ const AuthenticatedAppShell: React.FC = () => {
 
 const AppSessionGate: React.FC = () => {
   const { status, user } = useAuth();
+  const { dict } = useLanguage();
 
   if (status === 'loading') {
     return (
@@ -201,12 +204,12 @@ const AppSessionGate: React.FC = () => {
         <div className="flex-1 flex items-center justify-center px-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-6 py-5 flex items-center gap-3 text-sm text-slate-700">
             <Loader2 className="w-5 h-5 text-blue-700 animate-spin shrink-0" />
-            <span>Проверка сессии и подключение к серверу...</span>
+            <span>{dict.common.loadingSession}</span>
           </div>
         </div>
         <footer className="border-t border-slate-200 bg-white py-4 px-4">
           <div className="w-full max-w-[1760px] mx-auto flex items-center justify-between text-xs text-slate-400">
-            <span>ИС «Общежитие»</span>
+            <span>{dict.common.brand}</span>
             <BackendStatusBadge />
           </div>
         </footer>
@@ -223,8 +226,10 @@ const AppSessionGate: React.FC = () => {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppSessionGate />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <AppSessionGate />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

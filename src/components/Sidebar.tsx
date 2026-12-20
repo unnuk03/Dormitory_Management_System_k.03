@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { NavigationTab, UserRole } from '../types/dormitory';
 
 export interface SidebarNavItem {
@@ -44,51 +45,77 @@ const TAB_ICONS: Record<NavigationTab, React.ComponentType<{ className?: string 
   student_duties: CalendarCheck,
 };
 
+type TranslatorFn = (path: string) => string;
+
+const DEFAULT_NAV_LABELS: Record<string, string> = {
+  'nav.home': 'Главная',
+  'nav.dashboard': 'Сводка (KPI)',
+  'nav.floormap': 'Карта этажей',
+  'nav.students': 'Студенты',
+  'nav.rooms': 'Номерной фонд',
+  'nav.requests': 'Заявки',
+  'nav.billing': 'Оплата и счета',
+  'nav.users': 'Пользователи и права',
+  'nav.audit': 'Журнал аудита',
+  'nav.duties': 'Дежурства',
+  'nav.studentPortal': 'Мой кабинет (Пропуск)',
+  'nav.studentRequests': 'Мои заявки на ремонт',
+  'nav.studentBilling': 'Мои квитанции и оплата',
+  'nav.studentDuties': 'График дежурств',
+};
+
 export function getSidebarNavItems(
   activeRole: UserRole,
-  pendingRequestsCount = 0
+  pendingRequestsCount = 0,
+  t?: TranslatorFn
 ): SidebarNavItem[] {
+  const tr = (key: string) => (t ? t(key) : DEFAULT_NAV_LABELS[key] ?? key);
+
   if (activeRole === 'Студент') {
     return [
-      { tab: 'home', label: 'Главная' },
-      { tab: 'student_portal', label: 'Мой кабинет (Пропуск)' },
-      { tab: 'floormap', label: 'Карта этажей' },
-      { tab: 'requests', label: 'Мои заявки на ремонт' },
-      { tab: 'billing', label: 'Мои квитанции и оплата' },
-      { tab: 'student_duties', label: 'График дежурств' },
+      { tab: 'home', label: tr('nav.home') },
+      { tab: 'student_portal', label: tr('nav.studentPortal') },
+      { tab: 'floormap', label: tr('nav.floormap') },
+      { tab: 'requests', label: tr('nav.studentRequests') },
+      { tab: 'billing', label: tr('nav.studentBilling') },
+      { tab: 'student_duties', label: tr('nav.studentDuties') },
     ];
   }
 
   if (activeRole === 'Комендант') {
     return [
-      { tab: 'home', label: 'Главная' },
-      { tab: 'dashboard', label: 'Сводка (KPI)' },
-      { tab: 'floormap', label: 'Карта этажей' },
-      { tab: 'students', label: 'Студенты' },
-      { tab: 'rooms', label: 'Номерной фонд' },
-      { tab: 'requests', label: 'Заявки', badge: pendingRequestsCount },
-      { tab: 'billing', label: 'Оплата и счета' },
-      { tab: 'student_duties', label: 'Дежурства' },
-      { tab: 'audit', label: 'Журнал аудита' },
+      { tab: 'home', label: tr('nav.home') },
+      { tab: 'dashboard', label: tr('nav.dashboard') },
+      { tab: 'floormap', label: tr('nav.floormap') },
+      { tab: 'students', label: tr('nav.students') },
+      { tab: 'rooms', label: tr('nav.rooms') },
+      { tab: 'requests', label: tr('nav.requests'), badge: pendingRequestsCount },
+      { tab: 'billing', label: tr('nav.billing') },
+      { tab: 'student_duties', label: tr('nav.duties') },
+      { tab: 'audit', label: tr('nav.audit') },
     ];
   }
 
   return [
-    { tab: 'home', label: 'Главная' },
-    { tab: 'dashboard', label: 'Сводка (KPI)' },
-    { tab: 'floormap', label: 'Карта этажей' },
-    { tab: 'students', label: 'Студенты' },
-    { tab: 'rooms', label: 'Номерной фонд' },
-    { tab: 'requests', label: 'Заявки', badge: pendingRequestsCount },
-    { tab: 'billing', label: 'Оплата и счета' },
-    { tab: 'users', label: 'Пользователи и права' },
-    { tab: 'audit', label: 'Журнал аудита' },
+    { tab: 'home', label: tr('nav.home') },
+    { tab: 'dashboard', label: tr('nav.dashboard') },
+    { tab: 'floormap', label: tr('nav.floormap') },
+    { tab: 'students', label: tr('nav.students') },
+    { tab: 'rooms', label: tr('nav.rooms') },
+    { tab: 'requests', label: tr('nav.requests'), badge: pendingRequestsCount },
+    { tab: 'billing', label: tr('nav.billing') },
+    { tab: 'users', label: tr('nav.users') },
+    { tab: 'audit', label: tr('nav.audit') },
   ];
 }
 
-export function getNavigationTabLabel(tab: NavigationTab, activeRole: UserRole): string {
-  const match = getSidebarNavItems(activeRole).find((item) => item.tab === tab);
-  return match?.label ?? 'Главная';
+export function getNavigationTabLabel(
+  tab: NavigationTab,
+  activeRole: UserRole,
+  t?: TranslatorFn
+): string {
+  const match = getSidebarNavItems(activeRole, 0, t).find((item) => item.tab === tab);
+  return match?.label ?? (t ? t('nav.home') : 'Главная');
 }
 
 interface SidebarProps {
@@ -105,8 +132,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { currentTab, setCurrentTab, activeRole, requests } = useDormitory();
+  const { dict, t, translateRole } = useLanguage();
   const pendingRequestsCount = requests.filter((r) => r.status === 'Новая').length;
-  const navItems = getSidebarNavItems(activeRole, pendingRequestsCount);
+  const navItems = getSidebarNavItems(activeRole, pendingRequestsCount, t);
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -127,7 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const renderNavList = (collapsed: boolean, closeDrawerOnClick: boolean) => (
-    <nav aria-label="Основная навигация" className="space-y-1">
+    <nav aria-label={dict.nav.mainAria} className="space-y-1">
       {navItems.map((item) => {
         const Icon = TAB_ICONS[item.tab];
         const isActive = currentTab === item.tab;
@@ -192,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop Left Sidebar */}
       <aside
-        aria-label="Боковая панель навигации"
+        aria-label={dict.nav.sidebarAria}
         className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 bg-white border-r border-slate-200 transition-[width] duration-200 ease-out z-30 no-print ${
           isCollapsed ? 'w-[72px]' : 'w-64'
         }`}
@@ -206,8 +234,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => handleSelectTab('home', false)}
-            title={isCollapsed ? 'ИС «Общежитие» — На главную' : undefined}
-            aria-label="ИС «Общежитие» — На главную"
+            title={isCollapsed ? dict.nav.toHomeTitle : undefined}
+            aria-label={dict.nav.toHomeTitle}
             className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
           >
             <div className="w-9 h-9 rounded-lg bg-blue-700 flex items-center justify-center text-white shadow-sm shadow-blue-700/20 group-hover:bg-blue-800 transition-colors shrink-0">
@@ -216,10 +244,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!isCollapsed && (
               <div className="min-w-0">
                 <div className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
-                  ИС «Общежитие»
+                  {dict.common.brand}
                 </div>
                 <div className="text-[11px] text-slate-500 whitespace-nowrap truncate">
-                  Институт ИТ
+                  {dict.common.instituteShort}
                 </div>
               </div>
             )}
@@ -234,7 +262,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {!isCollapsed && (
             <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap truncate">
-              Разделы системы
+              {dict.nav.sectionTitle}
             </div>
           )}
           {renderNavList(isCollapsed, false)}
@@ -245,8 +273,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label={isCollapsed ? 'Развернуть боковую панель' : 'Свернуть боковую панель'}
-            title={isCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+            aria-label={isCollapsed ? dict.nav.expandAria : dict.nav.collapseAria}
+            title={isCollapsed ? dict.nav.expandPanel : dict.nav.collapsePanel}
             className={`group relative w-full min-h-[40px] rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors duration-150 flex items-center whitespace-nowrap ${
               isCollapsed ? 'justify-center px-2' : 'px-3 gap-2.5'
             }`}
@@ -256,7 +284,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ) : (
               <>
                 <PanelLeftClose className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-slate-800" />
-                <span>Свернуть панель</span>
+                <span>{dict.nav.collapsePanel}</span>
               </>
             )}
 
@@ -265,7 +293,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 role="tooltip"
                 className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium whitespace-nowrap shadow-lg z-50"
               >
-                Развернуть панель
+                {dict.nav.expandPanel}
               </span>
             )}
           </button>
@@ -282,7 +310,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           />
 
           <aside
-            aria-label="Мобильная панель навигации"
+            aria-label={dict.nav.mobileSidebarAria}
             className="relative w-72 max-w-[85vw] h-full bg-white border-r border-slate-200 shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200"
           >
             <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
@@ -296,10 +324,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
-                    ИС «Общежитие»
+                    {dict.common.brand}
                   </div>
                   <div className="text-[11px] font-medium text-blue-700 whitespace-nowrap truncate">
-                    {activeRole}
+                    {translateRole(activeRole)}
                   </div>
                 </div>
               </button>
@@ -307,7 +335,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                aria-label="Закрыть меню навигации"
+                aria-label={dict.nav.closeMenu}
                 className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -316,7 +344,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <div className="flex-1 overflow-y-auto px-3 py-3">
               <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Разделы системы
+                {dict.nav.sectionTitle}
               </div>
               {renderNavList(false, true)}
             </div>

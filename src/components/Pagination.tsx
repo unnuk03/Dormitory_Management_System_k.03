@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface PaginationProps {
   totalItems: number;
@@ -23,6 +24,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   onPageSizeChange,
   pageSizeOptions = [15, 25, 50],
 }) => {
+  const { dict } = useLanguage();
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const startIdx = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -53,14 +55,14 @@ export const Pagination: React.FC<PaginationProps> = ({
     <div className="px-4 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
       <div className="flex items-center gap-3 flex-wrap">
         <span className="font-mono tabular-nums text-slate-600">
-          Показано <strong className="text-slate-900">{startIdx}–{endIdx}</strong> из{' '}
+          {dict.pagination.shown} <strong className="text-slate-900">{startIdx}–{endIdx}</strong> {dict.pagination.of}{' '}
           <strong className="text-slate-900">{totalItems}</strong>
         </span>
 
         <span className="text-slate-300" aria-hidden="true">·</span>
 
         <label className="flex items-center gap-1.5 text-slate-500">
-          <span>На странице:</span>
+          <span>{dict.pagination.perPage}</span>
           <select
             value={pageSize}
             onChange={(e) => {
@@ -83,7 +85,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={safePage === 1}
-          title="В начало"
+          title={dict.pagination.first}
           className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >
           <ChevronsLeft className="w-3.5 h-3.5" />
@@ -93,7 +95,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage === 1}
-          title="Предыдущая страница"
+          title={dict.pagination.prev}
           className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -126,7 +128,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage === totalPages}
-          title="Следующая страница"
+          title={dict.pagination.next}
           className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >
           <ChevronRight className="w-3.5 h-3.5" />
@@ -136,7 +138,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={safePage === totalPages}
-          title="В конец"
+          title={dict.pagination.last}
           className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >
           <ChevronsRight className="w-3.5 h-3.5" />

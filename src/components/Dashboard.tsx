@@ -16,6 +16,8 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
+import { formatCurrencyTJS } from '../utils/currency';
 import { OccupancyReportModal, BillingReportModal } from './PrintableForms';
 
 export const Dashboard: React.FC = () => {
@@ -29,6 +31,7 @@ export const Dashboard: React.FC = () => {
     openFloorMapAt,
     activeRole,
   } = useDormitory();
+  const { dict, t, language, translateRequestType } = useLanguage();
 
   const activeBlocks = useMemo(() => blocks.filter(b => b.isActive), [blocks]);
   const activeRooms = useMemo(() => rooms.filter(r => !r.isArchived), [rooms]);
@@ -44,16 +47,15 @@ export const Dashboard: React.FC = () => {
     return (
       <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
         <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto mb-3" />
-        <h3 className="text-base font-bold text-slate-800">Доступ ограничен</h3>
+        <h3 className="text-base font-bold text-slate-800">{dict.common.accessRestricted}</h3>
         <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-          Раздел аналитики и сводки по студгородку предназначен для комендатуры и администрации
-          института. Пожалуйста, перейдите в ваш личный кабинет.
+          {dict.dashboard.restrictedBody}
         </p>
         <button
           onClick={() => setCurrentTab('home')}
           className="mt-4 px-4 py-2 bg-blue-700 text-white text-xs font-semibold rounded-lg hover:bg-blue-800 transition-colors"
         >
-          Вернуться на главную
+          {dict.common.returnHome}
         </button>
       </div>
     );
@@ -83,7 +85,7 @@ export const Dashboard: React.FC = () => {
   const totalDebtAmount = debtPayments.reduce((sum, p) => sum + p.amount, 0);
   const totalAllBilling = totalPaidAmount + totalPendingAmount + totalDebtAmount;
 
-  // Dynamic Floor Occupancy Data across configurable blocks (Floors 2..N residential; Floor 1 service-only)
+  // Dynamic Floor Occupancy Data across configurable blocks
   const blocksToChart =
     chartBlockFilter === 'all'
       ? activeBlocks
@@ -109,7 +111,7 @@ export const Dashboard: React.FC = () => {
       const occ = cap - free;
       floorBars.push({
         key: `${blk.code}-${floor}`,
-        label: `${shortBlock} · ${floor} эт.`,
+        label: `${shortBlock} · ${t('common.floorShort', { n: floor })}`,
         block: blk.name,
         floor,
         capacity: cap,
@@ -167,11 +169,10 @@ export const Dashboard: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            Аналитическая сводка студгородка
+            {dict.dashboard.title}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Комендатура и администрация · {residentialRooms.length} жилых комнат в{' '}
-            {activeBlocks.length} корпусах (1-й этаж служебный, жилые 2–N)
+            {t('dashboard.subtitle', { rooms: residentialRooms.length, blocks: activeBlocks.length })}
           </p>
         </div>
 
@@ -181,7 +182,7 @@ export const Dashboard: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5 text-slate-500" />
-            <span>Отчет по этажам</span>
+            <span>{dict.dashboard.floorReportBtn}</span>
           </button>
 
           <button
@@ -189,14 +190,14 @@ export const Dashboard: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <FileText className="w-3.5 h-3.5 text-red-500" />
-            <span>Ведомость должников ({debtPayments.length})</span>
+            <span>{t('dashboard.debtReportBtn', { count: debtPayments.length })}</span>
           </button>
 
           <button
             onClick={() => setCurrentTab('floormap')}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
           >
-            <span>Карта этажей</span>
+            <span>{dict.dashboard.floorMapBtn}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -210,7 +211,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Контингент студентов
+              {dict.dashboard.kpiStudents}
             </span>
             <Users className="w-4 h-4 text-blue-700" />
           </div>
@@ -218,14 +219,20 @@ export const Dashboard: React.FC = () => {
             <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
               {students.length}
             </span>
-            <span className="text-xs text-slate-500">человек</span>
+            <span className="text-xs text-slate-500">{dict.dashboard.kpiStudentsUnit}</span>
           </div>
           <div className="mt-2 text-xs text-slate-600 font-mono tabular-nums">
-            <span className="text-emerald-700 font-semibold">{settledStudents.length} живут</span>
+            <span className="text-emerald-700 font-semibold">
+              {t('dashboard.kpiLiving', { count: settledStudents.length })}
+            </span>
             <span className="mx-1.5 text-slate-300">·</span>
-            <span className="text-amber-700">{pendingStudents.length} очередь</span>
+            <span className="text-amber-700">
+              {t('dashboard.kpiPending', { count: pendingStudents.length })}
+            </span>
             <span className="mx-1.5 text-slate-300">·</span>
-            <span className="text-slate-400">{evictedStudents.length} высел.</span>
+            <span className="text-slate-400">
+              {t('dashboard.kpiEvicted', { count: evictedStudents.length })}
+            </span>
           </div>
         </div>
 
@@ -235,7 +242,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Занятость мест
+              {dict.dashboard.kpiOccupancy}
             </span>
             <BedDouble className="w-4 h-4 text-indigo-700" />
           </div>
@@ -244,12 +251,14 @@ export const Dashboard: React.FC = () => {
               {occupancyRate}%
             </span>
             <span className="text-xs text-slate-500 font-mono tabular-nums">
-              ({occupiedSpaces} из {totalCapacity})
+              {t('dashboard.kpiOccupiedOf', { occupied: occupiedSpaces, total: totalCapacity })}
             </span>
           </div>
           <div className="mt-2 text-xs text-emerald-700 font-semibold font-mono tabular-nums">
-            {totalFreeSpaces} свободных коек в {residentialRooms.filter(r => r.freeSpaces > 0).length}{' '}
-            комн.
+            {t('dashboard.kpiFreeBeds', {
+              free: totalFreeSpaces,
+              rooms: residentialRooms.filter(r => r.freeSpaces > 0).length,
+            })}
           </div>
         </div>
 
@@ -259,7 +268,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Сервисные заявки
+              {dict.dashboard.kpiRequests}
             </span>
             <Wrench className="w-4 h-4 text-amber-600" />
           </div>
@@ -267,14 +276,20 @@ export const Dashboard: React.FC = () => {
             <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
               {requests.length}
             </span>
-            <span className="text-xs text-slate-500">всего обращений</span>
+            <span className="text-xs text-slate-500">{dict.dashboard.kpiRequestsUnit}</span>
           </div>
           <div className="mt-2 text-xs font-mono tabular-nums">
-            <span className="text-amber-700 font-semibold">{newRequests.length} новых</span>
+            <span className="text-amber-700 font-semibold">
+              {t('dashboard.kpiReqNew', { count: newRequests.length })}
+            </span>
             <span className="mx-1.5 text-slate-300">·</span>
-            <span className="text-blue-700">{inProgressRequests.length} в работе</span>
+            <span className="text-blue-700">
+              {t('dashboard.kpiReqProgress', { count: inProgressRequests.length })}
+            </span>
             <span className="mx-1.5 text-slate-300">·</span>
-            <span className="text-emerald-700">{doneRequests.length} вып.</span>
+            <span className="text-emerald-700">
+              {t('dashboard.kpiReqDone', { count: doneRequests.length })}
+            </span>
           </div>
         </div>
 
@@ -284,22 +299,25 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Сборы и биллинг
+              {dict.dashboard.kpiBilling}
             </span>
             <CreditCard className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-              {totalPaidAmount.toLocaleString('ru-RU')} ₽
+              {formatCurrencyTJS(totalPaidAmount, language)}
             </span>
           </div>
           <div className="mt-2 text-xs font-mono tabular-nums">
             {totalDebtAmount > 0 ? (
               <span className="text-red-700 font-semibold">
-                Долг: {totalDebtAmount.toLocaleString('ru-RU')} ₽ ({debtPayments.length} квит.)
+                {t('dashboard.kpiDebtLine', {
+                  amount: formatCurrencyTJS(totalDebtAmount, language),
+                  count: debtPayments.length,
+                })}
               </span>
             ) : (
-              <span className="text-emerald-700">Задолженностей нет</span>
+              <span className="text-emerald-700">{dict.dashboard.kpiNoDebt}</span>
             )}
           </div>
         </div>
@@ -312,10 +330,10 @@ export const Dashboard: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-blue-700" />
-                <span>Заполняемость жилых этажей (2–N)</span>
+                <span>{dict.dashboard.floorChartTitle}</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                1-й этаж — служебный (без спальных мест) · Нажмите на столбец этажа для перехода к карте
+                {dict.dashboard.floorChartSubtitle}
               </p>
             </div>
 
@@ -328,7 +346,7 @@ export const Dashboard: React.FC = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Все корпуса
+                {dict.dashboard.allBlocks}
               </button>
               {activeBlocks.map(blk => (
                 <button
@@ -368,7 +386,7 @@ export const Dashboard: React.FC = () => {
                     >
                       {isHovered && (
                         <div className="absolute -top-10 left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white text-[10px] font-mono px-2.5 py-1 rounded-md whitespace-nowrap shadow-lg pointer-events-none">
-                          {bar.block}, {bar.floor} эт: {bar.occupied}/{bar.capacity} ({bar.rate}%)
+                          {bar.block}, {t('common.floorShort', { n: bar.floor })}: {bar.occupied}/{bar.capacity} ({bar.rate}%)
                         </div>
                       )}
 
@@ -410,15 +428,15 @@ export const Dashboard: React.FC = () => {
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-blue-700 inline-block"></span>
-                Занято мест ({occupiedSpaces})
+                {t('dashboard.legendOccupied', { count: occupiedSpaces })}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-emerald-100 border border-emerald-300 inline-block"></span>
-                Свободно мест ({totalFreeSpaces})
+                {t('dashboard.legendFree', { count: totalFreeSpaces })}
               </span>
             </div>
             <span className="font-mono text-[11px]">
-              Всего мест в {residentialRooms.length} жилых комнатах: {totalCapacity}
+              {t('dashboard.totalBedsSummary', { rooms: residentialRooms.length, capacity: totalCapacity })}
             </span>
           </div>
         </div>
@@ -427,7 +445,7 @@ export const Dashboard: React.FC = () => {
         <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900 pb-3 border-b border-slate-100">
-              Финансовая дисциплина
+              {dict.dashboard.financeTitle}
             </h3>
 
             <div className="my-5 flex items-center justify-center relative">
@@ -468,7 +486,7 @@ export const Dashboard: React.FC = () => {
                 <span className="text-xl font-bold font-mono text-slate-900 tabular-nums">
                   {Math.round(paidShare * 100)}%
                 </span>
-                <span className="text-[10px] text-slate-500">оплачено</span>
+                <span className="text-[10px] text-slate-500">{dict.dashboard.paidLabel}</span>
               </div>
             </div>
 
@@ -476,30 +494,30 @@ export const Dashboard: React.FC = () => {
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
                 <span className="flex items-center gap-2 text-slate-700">
                   <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
-                  Оплачено ({paidPayments.length})
+                  {t('dashboard.financePaid', { count: paidPayments.length })}
                 </span>
                 <span className="font-mono font-bold text-slate-900 tabular-nums">
-                  {totalPaidAmount.toLocaleString('ru-RU')} ₽
+                  {formatCurrencyTJS(totalPaidAmount, language)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
                 <span className="flex items-center gap-2 text-slate-700">
                   <span className="w-2.5 h-2.5 rounded-xs bg-amber-600 inline-block"></span>
-                  Ожидает оплаты ({pendingPayments.length})
+                  {t('dashboard.financePending', { count: pendingPayments.length })}
                 </span>
                 <span className="font-mono font-bold text-amber-700 tabular-nums">
-                  {totalPendingAmount.toLocaleString('ru-RU')} ₽
+                  {formatCurrencyTJS(totalPendingAmount, language)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between py-1">
                 <span className="flex items-center gap-2 text-slate-700">
                   <span className="w-2.5 h-2.5 rounded-xs bg-red-600 inline-block"></span>
-                  Задолженность ({debtPayments.length})
+                  {t('dashboard.financeDebt', { count: debtPayments.length })}
                 </span>
                 <span className="font-mono font-bold text-red-700 tabular-nums">
-                  {totalDebtAmount.toLocaleString('ru-RU')} ₽
+                  {formatCurrencyTJS(totalDebtAmount, language)}
                 </span>
               </div>
             </div>
@@ -509,7 +527,7 @@ export const Dashboard: React.FC = () => {
             onClick={() => setIsDebtReportOpen(true)}
             className="mt-4 w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
           >
-            Сформировать ведомость должников
+            {dict.dashboard.buildDebtReport}
           </button>
         </div>
       </div>
@@ -517,9 +535,9 @@ export const Dashboard: React.FC = () => {
       {/* Charts Row 2: Faculties/Courses & Service Requests Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+          <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
             <h3 className="text-sm font-bold text-slate-900">
-              Структура контингента ({students.length} чел.)
+              {t('dashboard.contingentTitle', { count: students.length })}
             </h3>
 
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs">
@@ -529,7 +547,7 @@ export const Dashboard: React.FC = () => {
                   studentChartTab === 'faculty' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
               >
-                По факультетам
+                {dict.dashboard.byFaculty}
               </button>
               <button
                 onClick={() => setStudentChartTab('course')}
@@ -537,7 +555,7 @@ export const Dashboard: React.FC = () => {
                   studentChartTab === 'course' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
               >
-                По курсам
+                {dict.dashboard.byCourse}
               </button>
             </div>
           </div>
@@ -555,7 +573,7 @@ export const Dashboard: React.FC = () => {
                             {faculty}
                           </span>
                           <span className="font-mono text-slate-700 font-semibold tabular-nums">
-                            {count} чел. ({percentage}%)
+                            {count} {dict.common.personShort} ({percentage}%)
                           </span>
                         </div>
                         <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -570,9 +588,11 @@ export const Dashboard: React.FC = () => {
                   return (
                     <div key={course} className="text-xs">
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-slate-700 font-semibold">{course} курс обучения</span>
+                        <span className="text-slate-700 font-semibold">
+                          {t('dashboard.courseFullLabel', { n: course })}
+                        </span>
                         <span className="font-mono text-slate-700 font-semibold tabular-nums">
-                          {count} чел. ({percentage}%)
+                          {count} {dict.common.personShort} ({percentage}%)
                         </span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -591,13 +611,13 @@ export const Dashboard: React.FC = () => {
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
-                Сервисные заявки по категориям ({requests.length})
+                {t('dashboard.requestsChartTitle', { count: requests.length })}
               </h3>
               <button
                 onClick={() => setCurrentTab('requests')}
                 className="text-xs font-semibold text-blue-700 hover:underline"
               >
-                Все заявки →
+                {dict.dashboard.allRequestsLink}
               </button>
             </div>
 
@@ -609,10 +629,12 @@ export const Dashboard: React.FC = () => {
                 return (
                   <div key={item.category} className="text-xs">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="font-medium text-slate-800">{item.category}</span>
+                      <span className="font-medium text-slate-800">
+                        {translateRequestType(item.category)}
+                      </span>
                       <span className="font-mono tabular-nums text-slate-600">
-                        <strong className="text-slate-900">{item.total}</strong> ({item.done} вып. /{' '}
-                        {item.active} актив.)
+                        <strong className="text-slate-900">{item.total}</strong>{' '}
+                        {t('dashboard.reqStatMeta', { done: item.done, active: item.active })}
                       </span>
                     </div>
                     <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -632,11 +654,11 @@ export const Dashboard: React.FC = () => {
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
-              Выполнено ({doneRequests.length})
+              {t('dashboard.reqDoneLegend', { count: doneRequests.length })}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block"></span>
-              Новые и в работе ({newRequests.length + inProgressRequests.length})
+              {t('dashboard.reqActiveLegend', { count: newRequests.length + inProgressRequests.length })}
             </span>
           </div>
         </div>
@@ -654,8 +676,8 @@ export const Dashboard: React.FC = () => {
       {isDebtReportOpen && (
         <BillingReportModal
           payments={debtPayments}
-          title="Ведомость задолженностей за проживание в общежитии"
-          subtitle="Актуальный перечень просроченных счетов по корпусам общежития"
+          title={dict.dashboard.debtModalTitle}
+          subtitle={dict.dashboard.debtModalSubtitle}
           onClose={() => setIsDebtReportOpen(false)}
         />
       )}

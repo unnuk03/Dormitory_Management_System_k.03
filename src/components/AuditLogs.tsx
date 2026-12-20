@@ -10,10 +10,12 @@ import {
   Download
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Pagination } from './Pagination';
 
 export const AuditLogs: React.FC = () => {
   const { logs } = useDormitory();
+  const { dict, translateAuditCategory, translateRole } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -54,9 +56,9 @@ export const AuditLogs: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Журнал системного аудита</h2>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">{dict.audit.title}</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Хронологическая фиксация действий пользователей: заселение, выселение, заявки и оплаты
+            {dict.audit.subtitle}
           </p>
         </div>
 
@@ -65,7 +67,7 @@ export const AuditLogs: React.FC = () => {
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors self-start sm:self-auto"
         >
           <Download className="w-4 h-4 text-slate-500" />
-          <span>Скачать журнал (TXT)</span>
+          <span>{dict.audit.downloadTxt}</span>
         </button>
       </div>
 
@@ -77,7 +79,7 @@ export const AuditLogs: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Поиск по тексту действия или имени пользователя..."
+              placeholder={dict.audit.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
@@ -90,13 +92,13 @@ export const AuditLogs: React.FC = () => {
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none bg-white text-slate-700 font-medium"
             >
-              <option value="all">Все категории событий</option>
-              <option value="students">Студенты и заселение</option>
-              <option value="rooms">Номерной фонд</option>
-              <option value="requests">Сервисные заявки</option>
-              <option value="payments">Оплата и финансы</option>
-              <option value="users">Пользователи и права</option>
-              <option value="system">Системные события</option>
+              <option value="all">{dict.audit.allCategories}</option>
+              <option value="students">{dict.audit.catStudents}</option>
+              <option value="rooms">{dict.audit.catRooms}</option>
+              <option value="requests">{dict.audit.catRequests}</option>
+              <option value="payments">{dict.audit.catPayments}</option>
+              <option value="users">{dict.audit.catUsers}</option>
+              <option value="system">{dict.audit.catSystem}</option>
             </select>
           </div>
 
@@ -108,24 +110,25 @@ export const AuditLogs: React.FC = () => {
         <div className="divide-y divide-slate-100">
           {paginatedLogs.length === 0 ? (
             <div className="py-12 text-center text-slate-400 text-xs">
-              Записей аудита не найдено.
+              {dict.audit.empty}
             </div>
           ) : (
             paginatedLogs.map(log => {
               const getCategoryLabel = () => {
+                const label = translateAuditCategory(log.category);
                 switch (log.category) {
                   case 'students':
-                    return <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">Студенты</span>;
+                    return <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">{label}</span>;
                   case 'rooms':
-                    return <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">Комнаты</span>;
+                    return <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">{label}</span>;
                   case 'requests':
-                    return <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Заявки</span>;
+                    return <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">{label}</span>;
                   case 'payments':
-                    return <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Оплата</span>;
+                    return <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{label}</span>;
                   case 'users':
-                    return <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">Права</span>;
+                    return <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">{label}</span>;
                   default:
-                    return <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Система</span>;
+                    return <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{label}</span>;
                 }
               };
 
@@ -146,7 +149,7 @@ export const AuditLogs: React.FC = () => {
                         {log.username}
                       </span>
                       <span className="text-slate-400 font-normal">
-                        ({log.role})
+                        ({translateRole(log.role)})
                       </span>
                     </div>
 

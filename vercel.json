@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-        "source": "/api/(.*)",
-        "destination": "https://dormitory-management-system-k-03.onrender.com/api/$1"
+      "source": "/api/(.*)",
+      "destination": "https://dormitory-management-system-k-03.onrender.com/api/$1"
     },
     {
       "source": "/((?!api/).*)",

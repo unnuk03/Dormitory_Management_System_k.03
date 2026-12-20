@@ -21,8 +21,10 @@ import {
   BookOpen
 } from 'lucide-react';
 import { useDormitory } from '../context/DormitoryContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Announcement } from '../types/dormitory';
-import heroBannerImg from '../assets/images/dormitory_campus_hero_1797255232710.jpg';
+
+const HERO_BANNER_SRC = '/assets/aistudio/IMG_9401_644d6f3a.JPG';
 
 export const HomePortal: React.FC = () => {
   const { 
@@ -34,6 +36,7 @@ export const HomePortal: React.FC = () => {
     currentUser,
     setCurrentTab 
   } = useDormitory();
+  const { dict, translateAnnouncementCategory } = useLanguage();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -68,24 +71,23 @@ export const HomePortal: React.FC = () => {
       {/* Hero Welcome Banner */}
       <div className="relative rounded-2xl overflow-hidden shadow-sm border border-slate-200 bg-slate-900 text-white">
         <img 
-          src={heroBannerImg} 
-          alt="Общежитие института"
-          className="w-full h-64 sm:h-80 object-cover object-center opacity-70"
-          referrerPolicy="no-referrer"
+          src={HERO_BANNER_SRC}
+          alt={dict.home.heroAlt}
+          className="w-full h-72 sm:h-96 object-cover object-[50%_30%] opacity-80"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/45 to-slate-950/10 flex flex-col justify-end p-6 sm:p-8">
           <div className="max-w-3xl">
-            <div className="flex items-center gap-2 text-xs font-semibold text-blue-300 mb-2">
-              <Building2 className="w-4 h-4" />
-              <span>Политехнический институт · Студенческий городок</span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-blue-300 mb-2 flex-wrap">
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>{dict.home.campusBadge}</span>
               <span>·</span>
-              <span>2026/2027 учебный год</span>
+              <span>{dict.home.academicYear}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2">
-              Портал студенческого общежития
+              {dict.home.heroTitle}
             </h1>
             <p className="text-sm text-slate-200 line-clamp-2 max-w-2xl leading-relaxed">
-              Официальный информационный ресурс общежития: новости, актуальные объявления комендатуры, регламент проживания и прямая связь с администрацией.
+              {dict.home.heroSubtitle}
             </p>
           </div>
 
@@ -98,13 +100,13 @@ export const HomePortal: React.FC = () => {
                   className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
                 >
                   <UserCircle2 className="w-4 h-4" />
-                  <span>Мой личный кабинет и пропуск</span>
+                  <span>{dict.home.ctaStudentPortal}</span>
                 </button>
                 <button
                   onClick={() => setCurrentTab('requests')}
                   className="px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-medium transition-colors"
                 >
-                  Подать заявку на ремонт
+                  {dict.home.ctaStudentRequest}
                 </button>
               </>
             ) : (
@@ -113,14 +115,14 @@ export const HomePortal: React.FC = () => {
                   onClick={() => setCurrentTab('dashboard')}
                   className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
                 >
-                  <span>Перейти в панель сводки (KPI)</span>
+                  <span>{dict.home.ctaDashboard}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setCurrentTab('floormap')}
                   className="px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-medium transition-colors"
                 >
-                  Карта этажей и расселение
+                  {dict.home.ctaFloorMap}
                 </button>
               </>
             )}
@@ -134,17 +136,17 @@ export const HomePortal: React.FC = () => {
         {/* Left Column: Announcements Board */}
         <div className="lg:col-span-2 space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                   <Megaphone className="w-4 h-4" />
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Доска объявлений общежития
+                    {dict.home.announcementsTitle}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Официальные уведомления комендатуры, санитарные дни и график мероприятий
+                    {dict.home.announcementsSubtitle}
                   </p>
                 </div>
               </div>
@@ -155,7 +157,7 @@ export const HomePortal: React.FC = () => {
                   className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Опубликовать объявление</span>
+                  <span>{dict.home.publishBtn}</span>
                 </button>
               )}
             </div>
@@ -164,7 +166,7 @@ export const HomePortal: React.FC = () => {
             <div className="mt-5 space-y-3.5">
               {announcements.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 text-xs">
-                  На данный момент нет опубликованных объявлений.
+                  {dict.home.noAnnouncements}
                 </div>
               ) : (
                 announcements.map(ann => {
@@ -196,11 +198,11 @@ export const HomePortal: React.FC = () => {
                             {ann.isPinned && (
                               <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
                                 <Pin className="w-2.5 h-2.5" />
-                                Закреплено
+                                {dict.home.pinned}
                               </span>
                             )}
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getCategoryStyle()}`}>
-                              {ann.category}
+                              {translateAnnouncementCategory(ann.category)}
                             </span>
                             <span className="text-[11px] text-slate-400 font-mono">
                               {ann.date}
@@ -222,19 +224,19 @@ export const HomePortal: React.FC = () => {
                                 }}
                                 className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold hover:bg-red-700"
                               >
-                                Удалить
+                                {dict.common.delete}
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 hover:bg-slate-300"
                               >
-                                Отмена
+                                {dict.common.cancel}
                               </button>
                             </div>
                           ) : (
                             <button
                               onClick={() => setConfirmDeleteId(ann.id)}
-                              title="Удалить объявление"
+                              title={dict.home.deleteAnnouncementTitle}
                               className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -248,7 +250,7 @@ export const HomePortal: React.FC = () => {
                       </p>
 
                       <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>Автор публикации: <strong className="text-slate-600">{ann.author}</strong></span>
+                        <span>{dict.home.authorPrefix} <strong className="text-slate-600">{ann.author}</strong></span>
                       </div>
                     </div>
                   );
@@ -261,15 +263,15 @@ export const HomePortal: React.FC = () => {
         {/* Right Column: Commandant Contacts & Dormitory Rules */}
         <div className="space-y-6">
           
-          {/* Card: Commandant Contacts (Required: Студенты видят контакты коменданта) */}
+          {/* Card: Commandant Contacts */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <Phone className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Комендант общежития</h3>
-                <p className="text-[11px] text-slate-500">Служба размещения и бытового порядка</p>
+                <h3 className="text-sm font-bold text-slate-900">{dict.home.commandantCardTitle}</h3>
+                <p className="text-[11px] text-slate-500">{dict.home.commandantCardSubtitle}</p>
               </div>
             </div>
 
@@ -279,7 +281,7 @@ export const HomePortal: React.FC = () => {
                 {commandantUser?.avatar ? (
                   <img 
                     src={commandantUser.avatar} 
-                    alt="Комендант"
+                    alt={dict.roles.commandant}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                   />
@@ -293,10 +295,10 @@ export const HomePortal: React.FC = () => {
               </div>
               <div>
                 <div className="font-bold text-xs text-slate-900">
-                  {commandantUser?.fullName || 'Соколова Анна Васильевна'}
+                  {commandantUser?.fullName || dict.common.commandantFull}
                 </div>
                 <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-                  ● {commandantUser?.statusNotice || 'На рабочем месте'}
+                  ● {commandantUser?.statusNotice || dict.home.statusOnlineDefault}
                 </div>
               </div>
             </div>
@@ -306,9 +308,9 @@ export const HomePortal: React.FC = () => {
               <div className="flex items-start gap-2.5 text-slate-700">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-slate-900">Место приёма:</div>
+                  <div className="font-semibold text-slate-900">{dict.home.officeLabel}</div>
                   <div className="text-slate-600">
-                    {commandantUser?.office || 'Кабинет коменданта (1 этаж, рядом с главным входом)'}
+                    {commandantUser?.office || dict.home.officeDefault}
                   </div>
                 </div>
               </div>
@@ -316,15 +318,15 @@ export const HomePortal: React.FC = () => {
               <div className="flex items-start gap-2.5 text-slate-700">
                 <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-slate-900">Часы приёма:</div>
-                  <div className="text-slate-600">{commandantUser?.officeHours || 'Пн–Пт: 08:30 – 17:30 (Обед: 13:00 – 14:00)'}</div>
+                  <div className="font-semibold text-slate-900">{dict.home.hoursLabel}</div>
+                  <div className="text-slate-600">{commandantUser?.officeHours || dict.home.hoursDefault}</div>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5 text-slate-700">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-slate-900">Рабочий телефон:</div>
+                  <div className="font-semibold text-slate-900">{dict.home.phoneLabel}</div>
                   <a 
                     href={`tel:${commandantUser?.phone || '+992927771234'}`} 
                     className="text-blue-600 font-mono font-bold hover:underline"
@@ -337,7 +339,7 @@ export const HomePortal: React.FC = () => {
               <div className="flex items-start gap-2.5 text-slate-700">
                 <Mail className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-slate-900">Электронная почта:</div>
+                  <div className="font-semibold text-slate-900">{dict.home.emailLabel}</div>
                   <a 
                     href={`mailto:${commandantUser?.email || 'komendant@dorm.univ.ru'}`}
                     className="text-slate-600 hover:text-blue-600 hover:underline"
@@ -351,14 +353,14 @@ export const HomePortal: React.FC = () => {
             {/* Emergency Hotline */}
             <div className="p-3 bg-red-50 rounded-xl border border-red-200 text-xs text-red-900">
               <div className="font-bold flex items-center gap-1.5 text-red-800">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Круглосуточная дежурная вахта:</span>
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>{dict.home.hotlineTitle}</span>
               </div>
               <div className="mt-1 font-mono font-bold text-red-950">
-                +992 (92) 800-01-02 · Вахта Корпуса А
+                {dict.home.hotlineValue}
               </div>
               <div className="text-[10px] text-red-700 mt-0.5">
-                При авариях водопровода, отключении света или ЧС звоните немедленно!
+                {dict.home.hotlineHint}
               </div>
             </div>
           </div>
@@ -367,25 +369,25 @@ export const HomePortal: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
             <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
               <BookOpen className="w-4 h-4 text-blue-700" />
-              <h3 className="text-sm font-bold text-slate-900">Памятка жильца общежития</h3>
+              <h3 className="text-sm font-bold text-slate-900">{dict.home.rulesTitle}</h3>
             </div>
 
             <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5 shrink-0"></span>
-                <span><strong>Вход в здание:</strong> открыт с 06:00 до 23:00. После 23:00 вход строго по записи у дежурного вахтера.</span>
+                <span><strong>{dict.home.rule1Title}</strong> {dict.home.rule1Text}</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5 shrink-0"></span>
-                <span><strong>Тихий час:</strong> с 22:00 до 07:00 запрещен шум, громкая музыка и шумные собрания.</span>
+                <span><strong>{dict.home.rule2Title}</strong> {dict.home.rule2Text}</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5 shrink-0"></span>
-                <span><strong>Оплата за проживание:</strong> начисляется до 10-го числа каждого месяца в бухгалтерии или онлайн.</span>
+                <span><strong>{dict.home.rule3Title}</strong> {dict.home.rule3Text}</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-red-600 mt-1.5 shrink-0"></span>
-                <span><strong>Пожарная безопасность:</strong> курение и использование самодельных кипятильников/плиток в комнатах строго запрещено.</span>
+                <span><strong>{dict.home.rule4Title}</strong> {dict.home.rule4Text}</span>
               </li>
             </ul>
           </div>
@@ -400,7 +402,7 @@ export const HomePortal: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
-                Публикация объявления для жильцов
+                {dict.home.modalTitle}
               </h3>
               <button onClick={() => setIsAddModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -409,11 +411,11 @@ export const HomePortal: React.FC = () => {
 
             <form onSubmit={handleCreateAnnouncement} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Заголовок объявления *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.home.fieldTitle}</label>
                 <input
                   type="text"
                   required
-                  placeholder="Например: Санитарный день в эту субботу"
+                  placeholder={dict.home.fieldTitlePlaceholder}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none font-semibold text-slate-900"
@@ -421,25 +423,25 @@ export const HomePortal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Категория</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.home.fieldCategory}</label>
                 <select
                   value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value as any)}
+                  onChange={(e) => setNewCategory(e.target.value as Announcement['category'])}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none bg-white font-medium"
                 >
-                  <option value="Важное">Важное оповещение</option>
-                  <option value="Санитарный день">Санитарный день / Уборка</option>
-                  <option value="Ремонт">Ремонтные работы / Отключение</option>
-                  <option value="Событие">Событие / Мероприятие</option>
+                  <option value="Важное">{dict.home.catImportantOpt}</option>
+                  <option value="Санитарный день">{dict.home.catSanitaryOpt}</option>
+                  <option value="Ремонт">{dict.home.catRepairOpt}</option>
+                  <option value="Событие">{dict.home.catEventOpt}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Текст сообщения *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{dict.home.fieldContent}</label>
                 <textarea
                   rows={4}
                   required
-                  placeholder="Подробная информация для жильцов общежития..."
+                  placeholder={dict.home.fieldContentPlaceholder}
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
                   className="w-full p-2.5 rounded-lg border border-slate-300 focus:border-blue-500 outline-none leading-relaxed"
@@ -455,7 +457,7 @@ export const HomePortal: React.FC = () => {
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label htmlFor="pinAnnouncement" className="text-slate-700 font-medium cursor-pointer">
-                  Закрепить наверху доски объявлений
+                  {dict.home.fieldPin}
                 </label>
               </div>
 
@@ -465,13 +467,13 @@ export const HomePortal: React.FC = () => {
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition-colors"
                 >
-                  Опубликовать
+                  {dict.home.publishSubmit}
                 </button>
               </div>
             </form>

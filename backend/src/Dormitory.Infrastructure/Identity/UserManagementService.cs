@@ -97,19 +97,19 @@ public sealed class UserManagementService : IUserManagementService
         var email = request.Email.Trim();
         var canonicalRole = ResolveCanonicalRole(request.Role);
 
-        if (string.IsNullOrWhiteSpace(fullName))
+        if (string.IsNullOrWhiteSpace(fullName) || fullName.Length < 2 || fullName.Length > 200)
         {
-            throw new BusinessValidationException("Укажите ФИО пользователя.", "INVALID_FULL_NAME");
+            throw new BusinessValidationException("ФИО должно содержать от 2 до 200 символов.", "INVALID_FULL_NAME");
         }
 
-        if (string.IsNullOrWhiteSpace(userName))
+        if (string.IsNullOrWhiteSpace(userName) || userName.Length < 2 || userName.Length > 100)
         {
-            throw new BusinessValidationException("Укажите логин пользователя.", "INVALID_USERNAME");
+            throw new BusinessValidationException("Логин должен содержать от 2 до 100 символов.", "INVALID_USERNAME");
         }
 
-        if (string.IsNullOrWhiteSpace(email))
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || !email.Contains('@', StringComparison.Ordinal))
         {
-            throw new BusinessValidationException("Укажите email пользователя.", "INVALID_EMAIL");
+            throw new BusinessValidationException("Укажите корректный email пользователя (не более 256 символов).", "INVALID_EMAIL");
         }
 
         if (string.IsNullOrEmpty(request.Password))

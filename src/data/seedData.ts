@@ -880,16 +880,16 @@ function buildInitialData(): {
   const logs: AuditLog[] = [
     { id: 1, timestamp: '2026-10-26 09:10:00', username: 'admin', role: 'Администратор', action: 'Вход в панель управления общежитием института', category: 'system' },
     { id: 2, timestamp: '2026-10-25 14:30:15', username: 'komendant', role: 'Комендант', action: 'Опубликовано объявление: Санитарный день и генеральная уборка общей кухни', category: 'system' },
-    { id: 3, timestamp: '2026-10-25 11:20:40', username: 'komendant', role: 'Комендант', action: 'Сформировано массовое начисление оплаты за Октябрь 2026 (3 500 ₽/мес)', category: 'payments' },
+    { id: 3, timestamp: '2026-10-25 11:20:40', username: 'komendant', role: 'Комендант', action: 'Сформировано массовое начисление оплаты за Октябрь 2026 (3 500 TJS/мес)', category: 'payments' },
     { id: 4, timestamp: '2026-10-24 17:05:12', username: 'komendant', role: 'Комендант', action: 'Принято дежурство по общей кухне 1 этажа (Корпус А, жильцы комн. 201А)', category: 'rooms' },
     { id: 5, timestamp: '2026-10-23 15:40:00', username: 'admin', role: 'Администратор', action: `Обновлена планировка: 1-й этаж переведён в служебный (${totalServiceCount} помещений), на этажах 2–N активно ${totalLivingCount} жилых комнат`, category: 'rooms' },
-    { id: 6, timestamp: '2026-10-22 10:15:33', username: 'komendant', role: 'Комендант', action: 'Подтверждена оплата квитанции КВ-2026-1043 (Дмитриева С.Р., 3 500 ₽)', category: 'payments' },
+    { id: 6, timestamp: '2026-10-22 10:15:33', username: 'komendant', role: 'Комендант', action: 'Подтверждена оплата квитанции КВ-2026-1043 (Дмитриева С.Р., 3 500 TJS)', category: 'payments' },
     { id: 7, timestamp: '2026-10-21 16:45:00', username: 'sofia', role: 'Студент', action: 'Создана срочная заявка #2 на ремонт: Электрика (комната 302А)', category: 'requests' },
     { id: 8, timestamp: '2026-10-20 13:12:08', username: 'komendant', role: 'Комендант', action: 'Заселены первокурсники на 2 и 4 этажи Корпуса Б по ордерам деканата', category: 'students' },
     { id: 9, timestamp: '2026-10-18 10:30:00', username: 'alisher', role: 'Студент', action: 'Создана заявка #1 на ремонт: Сантехника (комната 204Б)', category: 'requests' },
     { id: 10, timestamp: '2026-10-16 14:20:00', username: 'komendant', role: 'Комендант', action: 'Заявка #3 (Мебель, комн. 204Б) переведена в статус «Выполнена»', category: 'requests' },
     { id: 11, timestamp: '2026-10-12 09:45:19', username: 'admin', role: 'Администратор', action: 'Выполнено резервное копирование базы данных общежития (JSON Snapshot)', category: 'system' },
-    { id: 12, timestamp: '2026-10-05 12:18:55', username: 'alisher', role: 'Студент', action: 'Оплачена квитанция КВ-2026-1042 за проживание в Октябре 2026 (3 500 ₽)', category: 'payments' },
+    { id: 12, timestamp: '2026-10-05 12:18:55', username: 'alisher', role: 'Студент', action: 'Оплачена квитанция КВ-2026-1042 за проживание в Октябре 2026 (3 500 TJS)', category: 'payments' },
   ];
 
   return { blocks, rooms, students, requests, payments, duties, logs };
